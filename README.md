@@ -95,6 +95,11 @@ per version.
 | Other LWZ/THZ 30x/40x | 4.x, 5.x | Expected to work, not tested | |
 | LWZ/THZ with firmware 2.x | 2.06, 2.14 | Not supported | Different register layout |
 
+The *electrical power* (Pel) is what the controller reports for the
+compressor. Fans, pumps, controller and the electric booster are not in
+it, so an energy meter in the supply line reads more (on the THZ 504 in
+#10 about 0.3–0.5 kW Pel while heating).
+
 Not every unit knows every register. When a parameter or status value is
 answered with "unknown command" or "unknown register", the integration stops
 polling it and creates no entity for it; everything else keeps working. The
