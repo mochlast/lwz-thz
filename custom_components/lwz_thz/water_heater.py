@@ -23,6 +23,11 @@ from .thzprotocol.writeparams import WRITE_PARAMS
 PARALLEL_UPDATES = 1
 
 
+# Home Assistant 2026.12 moved the unit and the current/target temperature
+# to native_* members and warns about the old ones (removed in 2027.11).
+_NATIVE_TEMPERATURES = hasattr(WaterHeaterEntity, "native_current_temperature")
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ThzConfigEntry,
@@ -36,7 +41,10 @@ class ThzWaterHeater(ThzEntity, WaterHeaterEntity):
 
     _attr_translation_key = "dhw"
     _attr_supported_features = WaterHeaterEntityFeature.TARGET_TEMPERATURE
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    if _NATIVE_TEMPERATURES:
+        _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    else:  # Home Assistant before 2026.12
+        _attr_temperature_unit = UnitOfTemperature.CELSIUS
 
     def __init__(self, coordinator: ThzCoordinator) -> None:
         super().__init__(coordinator, unique_suffix="water_heater_dhw")
@@ -48,12 +56,22 @@ class ThzWaterHeater(ThzEntity, WaterHeaterEntity):
         return (self.coordinator.data or {}).get(key)
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         return self._value("sGlobal.dhw_temp")
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         return self._value("param.p04_dhw_temp_day")
+
+    if not _NATIVE_TEMPERATURES:  # Home Assistant before 2026.12
+
+        @property
+        def current_temperature(self) -> float | None:
+            return self.native_current_temperature
+
+        @property
+        def target_temperature(self) -> float | None:
+            return self.native_target_temperature
 
     @property
     def current_operation(self) -> str | None:
