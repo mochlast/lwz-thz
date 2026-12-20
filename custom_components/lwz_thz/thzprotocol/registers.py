@@ -234,15 +234,13 @@ SCONTROL = BlockDef(
         _u8("dhw_stage", 10),  # 0=off 1=solar 2=heatPump 3=boostMax
         _i16("comp_block_time", 14),
         _u8("pasteurisation_mode", 18),
-        FieldDef("defrost_evaporator", 20, 2, FieldType.RAW),  # 10=off 30=defrost
-        _bit("compressor", 22, 0),
-        _bit("booster_stage_1", 22, 1),
-        _bit("solar_pump", 22, 2),
-        _bit("booster_stage_2", 22, 3),
-        _bit("heating_circuit_pump", 23, 0),
-        _bit("dhw_pump", 23, 1),
-        _bit("diverter_valve", 23, 2),
-        _bit("heat_pipe_valve", 23, 3),
+        # FHEM: 10=off 30=defrost. Seen 60 while heating and 10 during DHW
+        # (THZ 504, 7.59), 60 and 00 on a LWZ 304 Trend (5.09).
+        FieldDef("defrost_evaporator", 20, 2, FieldType.RAW),
+        # FHEM reads actuator bits (compressor, boosters, solar pump, pumps,
+        # valves) from nibbles 22-23. On 5.09 and 7.59 those two nibbles
+        # repeat nibbles 20-21 (60 60, 10 10, 00 00), so the bits mean
+        # nothing and are left out; sGlobal has the real actuator bits.
         _bit("mixer_closed", 25, 0),
         _bit("mixer_open", 25, 1),
         _i16("boost_block_time_after_pump_start", 30),

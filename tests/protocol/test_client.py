@@ -117,6 +117,35 @@ class TestErrorHandling:
             await client.request(b"\xfb")
         assert client.is_connected
 
+    async def test_read_timeout_is_retried_once(self) -> None:
+        # First attempt: the device never acknowledges (one lost byte).
+        # Second attempt: a normal handshake.
+        transport = FakeTransport([None, *_handshake(b"\xfd", bytes.fromhex("01FD"))])
+        client = ThzClient(lambda: transport)
+        await client.connect()
+
+        payload = await client.request(b"\xfd")
+        assert payload[1:] == bytes.fromhex("FD01FD")
+        assert transport.writes.count(b"\x02") == 2  # STX sent twice
+
+    async def test_read_gives_up_after_second_timeout(self) -> None:
+        transport = FakeTransport()
+        client = ThzClient(lambda: transport)
+        await client.connect()
+
+        with pytest.raises(ThzTimeoutError):
+            await client.request(b"\xfb")
+        assert transport.writes.count(b"\x02") == 2
+
+    async def test_write_is_never_repeated(self) -> None:
+        transport = FakeTransport()
+        client = ThzClient(lambda: transport)
+        await client.connect()
+
+        with pytest.raises(ThzTimeoutError):
+            await client.request(bytes.fromhex("0A0580022B"), is_set=True)
+        assert transport.writes.count(b"\x02") == 1
+
     async def test_reconnects_after_backoff_window(self) -> None:
         broken = FakeTransport()
         broken.fail_reads_with = ThzConnectionError("USB yanked")

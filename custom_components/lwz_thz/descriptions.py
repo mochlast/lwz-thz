@@ -328,7 +328,18 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
     _diag("heat_request", "sControl.heat_request", enabled=True),
     _diag("hc_stage", "sControl.hc_stage"),
     _diag("dhw_stage", "sControl.dhw_stage"),
-    _diag("comp_block_time", "sControl.comp_block_time", unit=UnitOfTime.MINUTES),
+    # Seconds, not minutes: FHEM logs of a LWZ 304 Trend (5.09) count down
+    # 1199 -> 899 -> 599 -> 299 at 5-minute polls; a THZ 504 (7.59) the same.
+    ThzSensorDescription(
+        key="comp_block_time",
+        translation_key="comp_block_time",
+        value_key="sControl.comp_block_time",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    ),
     # sFan
     ThzSensorDescription(
         key="airflow_inlet",

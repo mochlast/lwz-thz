@@ -54,3 +54,30 @@ class TestRegistryCompleteness:
             "sDisplay",
         }
         assert set(BLOCKS) == expected
+
+
+class TestRealSControl:
+    """F2 from a THZ 504 (7.59, heating) and a LWZ 304 Trend (5.09, idle)."""
+
+    THZ504_HEATING = bytes.fromhex("c4f20202020002000000606008000100000000")
+    LWZ304_IDLE = bytes.fromhex("fef20505000000000000000000000100000000")
+
+    def test_checksums_match_device(self) -> None:
+        for payload in (self.THZ504_HEATING, self.LWZ304_IDLE):
+            assert payload[0] == framing.checksum(framing.HEADER_GET, payload[1:])
+
+    def test_nibbles_22_23_mirror_20_21(self) -> None:
+        # Why FHEM's actuator bits from nibbles 22-23 are not parsed.
+        for payload in (self.THZ504_HEATING, self.LWZ304_IDLE):
+            hex_ = payload.hex().upper()
+            assert hex_[22:24] == hex_[20:22]
+
+    def test_parsed_values(self) -> None:
+        heating = parse_block(BLOCKS["sControl"], self.THZ504_HEATING)
+        assert heating["heat_request"] == 2
+        assert heating["hc_stage"] == 2
+        assert heating["defrost_evaporator"] == "60"
+        assert "compressor" not in heating
+        idle = parse_block(BLOCKS["sControl"], self.LWZ304_IDLE)
+        assert idle["heat_request"] == 5
+        assert idle["comp_block_time"] == 0

@@ -146,3 +146,11 @@ def test_stb_bit_is_booster_supply_not_a_fault() -> None:
     [stb] = [d for d in BINARY_SENSORS if d.key == "stb"]
     assert stb.device_class is BinarySensorDeviceClass.POWER
     assert stb.translation_key == "stb"  # keeps unique_id and entity_id stable
+
+
+def test_compressor_block_time_is_seconds() -> None:
+    """The register counts seconds on 5.09 and 7.59 (FHEM logs, issue #10)."""
+    from homeassistant.const import UnitOfTime
+
+    [block] = [d for d in SENSORS if d.key == "comp_block_time"]
+    assert block.native_unit_of_measurement == UnitOfTime.SECONDS
