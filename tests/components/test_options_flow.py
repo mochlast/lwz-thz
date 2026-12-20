@@ -75,4 +75,11 @@ async def test_diagnostics_snapshot(
     assert diagnostics["connected"] is True
     assert diagnostics["data"]["sGlobal.outside_temp"] == 25.9
     group_keys = {group["key"] for group in diagnostics["poll_groups"]}
-    assert group_keys == {"status", "params", "history", "energy", "clock"}
+    assert group_keys == {
+        "status",
+        "params",
+        "history",
+        "settings",
+        "energy",
+        "clock",
+    }

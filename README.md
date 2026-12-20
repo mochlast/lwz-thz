@@ -33,6 +33,13 @@ reconnect handling and per-group poll intervals.
 - **Fan stage airflows** p37–p42 as read-only diagnostic sensors, DHW eco
   mode (p89), and as control parameters p31 (max. booster stages heating)
   and p32 (DHW hysteresis)
+- **Setup values** as read-only diagnostic sensors, disabled by default
+  and read hourly: standby setpoints (p03, p06), DHW booster and
+  pasteurisation (p33–p36), circulation pump cycles (p54–p58), sensor
+  corrections (p76, p86), outside temperature filter (p77), dual mode
+  point (p78), heating booster delay (p79), defrost and filter (p85),
+  max. flow temperatures, frost protection, pump rates, party fan stage,
+  stove/fireplace mode, humidity limits, output increase/reduction
 - **Active cooling HC1** (option *Active cooling*, on by default for
   LWZ/THZ 504): cooling on/off, cooling setpoint and the flow and room
   temperature hystereses

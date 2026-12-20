@@ -131,6 +131,72 @@ def _airflow_setting(key: str) -> ThzSensorDescription:
     )
 
 
+def _setting(
+    key: str, unit: str | None = None, *, prefix: str = "value"
+) -> ThzSensorDescription:
+    """Read-only setup value: diagnostic, disabled until someone wants it."""
+    device_class = None
+    if unit == UnitOfTemperature.CELSIUS:
+        device_class = SensorDeviceClass.TEMPERATURE
+    elif unit in (
+        UnitOfTime.SECONDS,
+        UnitOfTime.MINUTES,
+        UnitOfTime.HOURS,
+        UnitOfTime.DAYS,
+    ):
+        device_class = SensorDeviceClass.DURATION
+    return ThzSensorDescription(
+        key=key,
+        translation_key=key,
+        value_key=f"{prefix}.{key}",
+        device_class=device_class,
+        native_unit_of_measurement=unit,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    )
+
+
+_C = UnitOfTemperature.CELSIUS
+
+# Issue #10, phase 3: FHEM's remaining setup values, read only.
+_PHASE3_SETTINGS = (
+    _setting("p03_room_temp_standby_hc1", _C),
+    _setting("p03_room_temp_standby_hc1_summer", _C),
+    _setting("p06_dhw_temp_standby", _C),
+    _setting("p33_booster_timeout_dhw", UnitOfTime.MINUTES),
+    _setting("p34_booster_dhw_temp", _C),
+    _setting("p35_pasteurisation_interval", UnitOfTime.DAYS),
+    _setting("p35_pasteurisation_temp", _C),
+    _setting("p36_dhw_max_time", UnitOfTime.HOURS),
+    _setting("p54_min_pump_cycles", "/d"),
+    _setting("p55_max_pump_cycles", "/d"),
+    _setting("p56_out_temp_max_pump_cycles", _C),
+    _setting("p57_out_temp_min_pump_cycles", _C),
+    _setting("p58_pump_start_suppress_temp", UnitOfTime.SECONDS),
+    _setting("p76_room_sensor_correction", "K"),
+    _setting("p77_out_temp_filter_time", UnitOfTime.HOURS),
+    _setting("p78_dual_mode_point", _C),
+    _setting("p79_booster_timeout_hc", UnitOfTime.MINUTES),
+    _setting("p85_defrost_start_threshold", PERCENTAGE),
+    _setting("p85_filter_speed", PERCENTAGE),
+    _setting("p85_max_defrost_duration", UnitOfTime.MINUTES),
+    _setting("p86_out_temp_correction", "K"),
+    _setting("p99_dhw_max_flow_temp", _C),
+    _setting("p99_fan_stage_party"),
+    _setting("p99_frost_protection_boost", _C),
+    _setting("p99_frost_protection_cancel", _C),
+    _setting("p99_hc1_max_flow_temp", _C),
+    _setting("p99_pump_rate_dhw", PERCENTAGE),
+    _setting("p99_pump_rate_hc", PERCENTAGE),
+    _setting("oven_fireplace_mode"),
+    _setting("hum_protection"),
+    _setting("set_humidity_min", PERCENTAGE),
+    _setting("set_humidity_max", PERCENTAGE),
+    _setting("output_increase", PERCENTAGE),
+    _setting("output_reduction", PERCENTAGE),
+)
+
+
 def _pressure(key: str, value_key: str) -> ThzSensorDescription:
     return ThzSensorDescription(
         key=key,
@@ -364,6 +430,7 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
     _airflow_setting("p40_airflow_outlet_stage1"),
     _airflow_setting("p41_airflow_outlet_stage2"),
     _airflow_setting("p42_airflow_outlet_stage3"),
+    *_PHASE3_SETTINGS,
     # sHistory — operating hours
     _hours("hours_compressor_heating", "sHistory.compressor_heating"),
     _hours("hours_compressor_cooling", "sHistory.compressor_cooling", enabled=False),

@@ -24,6 +24,9 @@ class WriteType(StrEnum):
     CLEAN1 = "1clean"  # integer, 4 nibbles
     CLEAN0 = "0clean"  # integer, 2 nibbles
     OPMODE2 = "2opmode"  # named operating mode, 2 nibbles
+    TEMP4 = (
+        "4temp"  # signed, 4 nibbles / 2560 (tenths of K in the high byte); read only
+    )
 
 
 _VALUE_NIBBLES = {
@@ -32,6 +35,7 @@ _VALUE_NIBBLES = {
     WriteType.CLEAN1: 4,
     WriteType.CLEAN0: 2,
     WriteType.OPMODE2: 2,
+    WriteType.TEMP4: 4,
 }
 
 
@@ -73,6 +77,8 @@ def encode_value(param: WriteParamDef, value: float | str) -> str:
         return f"{round(number * 100) & 0xFFFF:04X}"
     if param.type is WriteType.CLEAN1:
         return f"{round(number) & 0xFFFF:04X}"
+    if param.type is WriteType.TEMP4:
+        raise ValueError(f"{param.key}: 4temp registers are read only here")
     return f"{round(number) & 0xFF:02X}"  # CLEAN0
 
 
@@ -87,6 +93,8 @@ def decode_value(param: WriteParamDef, payload: bytes) -> float | int | str:
         return hex2int(raw) / 10
     if param.type is WriteType.GRADIENT6:
         return int(raw, 16) / 100
+    if param.type is WriteType.TEMP4:
+        return round(hex2int(raw) / 2560, 2)
     if param.type is WriteType.CLEAN1:
         return hex2int(raw)
     return int(raw, 16)  # CLEAN0
@@ -244,13 +252,18 @@ STATUS_VALUES: dict[str, WriteParamDef] = {
         WriteParamDef(
             "compressor_speed_069d", "0A069D", WriteType.CLEAN1, writable=False
         ),
+        # Issue #10, phase 3 (FHEM sOutputIncrease / sOutputReduction, %).
+        WriteParamDef("output_increase", "0A06A5", WriteType.CLEAN1, writable=False),
+        WriteParamDef("output_reduction", "0A06A4", WriteType.CLEAN1, writable=False),
     )
 }
 
-# Read-only settings, polled with the parameters. The fan stage airflows
-# p37..p42 are commissioning values (set to the ducts by the installer),
-# so they are shown, not written. THZ 504 (7.59): 120/145/247 m3/h supply,
-# 132/153/260 m3/h extract.
+# Read-only settings, polled hourly in their own group: setup values that
+# rarely change. Shown, not written - no range research, no EEPROM writes.
+# The fan stage airflows p37..p42 are commissioning values (set to the
+# ducts by the installer). THZ 504 (7.59): 120/145/247 m3/h supply,
+# 132/153/260 m3/h extract. The rest is FHEM's 4.39/5.39 set table
+# (issue #10, phase 3); values in the comments are the THZ 504's.
 SETTING_VALUES: dict[str, WriteParamDef] = {
     param.key: param
     for param in (
@@ -271,6 +284,43 @@ SETTING_VALUES: dict[str, WriteParamDef] = {
         ),
         WriteParamDef(
             "p42_airflow_outlet_stage3", "0A057B", WriteType.CLEAN1, writable=False
+        ),
+        *(
+            WriteParamDef(key, command, write_type, writable=False)
+            for key, command, write_type in (
+                ("p03_room_temp_standby_hc1", "0B013D", WriteType.TEMP5),  # 10 °C
+                ("p03_room_temp_standby_hc1_summer", "0B056A", WriteType.TEMP5),
+                ("p06_dhw_temp_standby", "0A0581", WriteType.TEMP5),  # 10 °C
+                ("p33_booster_timeout_dhw", "0A0588", WriteType.CLEAN1),  # 180 min
+                ("p34_booster_dhw_temp", "0A0589", WriteType.TEMP5),  # -10 °C
+                ("p35_pasteurisation_interval", "0A0586", WriteType.CLEAN1),  # 30 d
+                ("p35_pasteurisation_temp", "0A0587", WriteType.TEMP5),  # 40 °C
+                ("p36_dhw_max_time", "0A0180", WriteType.CLEAN1),  # 6 h
+                ("p54_min_pump_cycles", "0A05B8", WriteType.CLEAN1),  # 1 /day
+                ("p55_max_pump_cycles", "0A05B7", WriteType.CLEAN1),  # 48 /day
+                ("p56_out_temp_max_pump_cycles", "0A05B9", WriteType.TEMP5),
+                ("p57_out_temp_min_pump_cycles", "0A05BA", WriteType.TEMP5),
+                ("p58_pump_start_suppress_temp", "0A0611", WriteType.CLEAN1),  # 90 s
+                ("p76_room_sensor_correction", "0A0109", WriteType.TEMP4),  # 0 K
+                ("p77_out_temp_filter_time", "0A010C", WriteType.CLEAN0),  # 6 h
+                ("p78_dual_mode_point", "0A01AC", WriteType.TEMP5),  # -10 °C
+                ("p79_booster_timeout_hc", "0A05A0", WriteType.CLEAN1),  # 20 min
+                ("p85_defrost_start_threshold", "0A057E", WriteType.CLEAN1),  # 20 %
+                ("p85_filter_speed", "0A057F", WriteType.CLEAN1),  # 20 %
+                ("p85_max_defrost_duration", "0A057D", WriteType.CLEAN1),  # 60 min
+                ("p86_out_temp_correction", "0A05A3", WriteType.TEMP5),  # 0 K
+                ("p99_dhw_max_flow_temp", "0A058C", WriteType.TEMP5),  # 75 °C
+                ("p99_fan_stage_party", "0A0570", WriteType.CLEAN1),  # 3
+                ("p99_frost_protection_boost", "0A05B3", WriteType.TEMP5),  # 15 °C
+                ("p99_frost_protection_cancel", "0A05B4", WriteType.TEMP5),  # 10 °C
+                ("p99_hc1_max_flow_temp", "0A0027", WriteType.TEMP5),  # 40 °C
+                ("p99_pump_rate_dhw", "0A02CC", WriteType.TEMP5),  # 80 % (x10)
+                ("p99_pump_rate_hc", "0A02CB", WriteType.TEMP5),  # 80 % (x10)
+                ("oven_fireplace_mode", "0A057C", WriteType.CLEAN1),  # 0..4
+                ("hum_protection", "0A09D1", WriteType.CLEAN1),  # 0
+                ("set_humidity_min", "0A09D2", WriteType.CLEAN1),  # 50 %
+                ("set_humidity_max", "0A09D3", WriteType.CLEAN1),  # 60 %
+            )
         ),
     )
 }

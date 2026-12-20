@@ -206,13 +206,19 @@ def build_groups(options: dict[str, Any]) -> list[PollGroup]:
             key="params",
             interval=interval(OPT_INTERVAL_PARAMS, DEFAULT_INTERVAL_PARAMS),
             reads=tuple(ParamRead(key) for key in param_keys)
-            + tuple(ParamRead(key, prefix="value") for key in SETTING_VALUES)
             + tuple(ProgramRead(key) for key in PROGRAM_SLOTS),
         ),
         PollGroup(
             key="history",
             interval=interval(OPT_INTERVAL_HISTORY, DEFAULT_INTERVAL_HISTORY),
             reads=(BlockRead("sHistory"), BlockRead("sLast10errors")),
+        ),
+        # Read-only setup values (~40 telegrams): they rarely change, so they
+        # share the history interval instead of the 10-minute parameters.
+        PollGroup(
+            key="settings",
+            interval=interval(OPT_INTERVAL_HISTORY, DEFAULT_INTERVAL_HISTORY),
+            reads=tuple(ParamRead(key, prefix="value") for key in SETTING_VALUES),
         ),
         PollGroup(
             key="energy",

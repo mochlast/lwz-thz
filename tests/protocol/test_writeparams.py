@@ -257,6 +257,51 @@ ISSUE10_PAYLOADS = [
     ("p40_airflow_outlet_stage1", "p40Fanstage1AirflowOutlet", "0D0A05790084", 132),
     ("p41_airflow_outlet_stage2", "p41Fanstage2AirflowOutlet", "230A057A0099", 153),
     ("p42_airflow_outlet_stage3", "p42Fanstage3AirflowOutlet", "900A057B0104", 260),
+    # Phase 3: read-only setup values, FHEM's parsed value as reference.
+    ("p03_room_temp_standby_hc1", "p03RoomTempStandbyHC1", "AE0B013D0064", 10.0),
+    (
+        "p03_room_temp_standby_hc1_summer",
+        "p03RoomTempStandbyHC1SummerMode",
+        "A80B056A012C",
+        30.0,
+    ),
+    ("p06_dhw_temp_standby", "p06DHWsetStandbyTemp", "F50A05810064", 10.0),
+    ("p33_booster_timeout_dhw", "p33BoosterTimeoutDHW", "4C0A058800B4", 180),
+    ("p34_booster_dhw_temp", "p34BoosterDHWTempAct", "340A0589FF9C", -10.0),
+    ("p35_pasteurisation_interval", "p35PasteurisationInterval", "B40A0586001E", 30),
+    ("p35_pasteurisation_temp", "p35PasteurisationTemp", "280A05870190", 40.0),
+    ("p36_dhw_max_time", "p36DHWMaxTime", "920A01800006", 6),
+    ("p54_min_pump_cycles", "p54MinPumpCycles", "C90A05B80001", 1),
+    ("p55_max_pump_cycles", "p55MaxPumpCycles", "F70A05B70030", 48),
+    ("p56_out_temp_max_pump_cycles", "p56OutTempMaxPumpCycles", "C90A05B90000", 0.0),
+    ("p57_out_temp_min_pump_cycles", "p57OutTempMinPumpCycles", "600A05BA0096", 15.0),
+    (
+        "p58_pump_start_suppress_temp",
+        "p58SuppressTempCaptPumpStart",
+        "7C0A0611005A",
+        90,
+    ),
+    ("p76_room_sensor_correction", "p76RoomThermCorrection", "150A01090000", 0.0),
+    ("p77_out_temp_filter_time", "p77OutThermFilterTime", "1E0A010C0600", 6),
+    ("p78_dual_mode_point", "p78DualModePoint", "530A01ACFF9C", -10.0),
+    ("p79_booster_timeout_hc", "p79BoosterTimeoutHC", "C40A05A00014", 20),
+    ("p85_defrost_start_threshold", "p85DefrStartThreshold", "A20A057E0014", 20),
+    ("p85_filter_speed", "p85FilterSpeed", "A30A057F0014", 20),
+    ("p85_max_defrost_duration", "p85MaxDefrostDur", "C90A057D003C", 60),
+    ("p86_out_temp_correction", "p86OutTempCorrection", "B30A05A30000", 0.0),
+    ("p99_dhw_max_flow_temp", "p99DHWmaxFlowTemp", "8C0A058C02EE", 75.0),
+    ("p99_fan_stage_party", "p99FanStageParty", "830A05700003", 3),
+    ("p99_frost_protection_boost", "p99FrostProtectionBoost", "590A05B30096", 15.0),
+    ("p99_frost_protection_cancel", "p99FrostProtectionCancel", "280A05B40064", 10.0),
+    ("p99_hc1_max_flow_temp", "p99HC1maxFlowTemp", "C30A00270190", 40.0),
+    ("p99_pump_rate_dhw", "p99PumpRateDHW", "FC0A02CC0320", 80.0),
+    ("p99_pump_rate_hc", "p99PumpRateHC", "FB0A02CB0320", 80.0),
+    ("oven_fireplace_mode", "pOvenFireplace", "8C0A057C0000", 0),
+    ("hum_protection", "sHumProtection", "E50A09D10000", 0),
+    ("set_humidity_min", "sSetHumidityMin", "180A09D20032", 50),
+    ("set_humidity_max", "sSetHumidityMax", "230A09D3003C", 60),
+    ("output_increase", "sOutputIncrease", "B60A06A50000", 0),
+    ("output_reduction", "sOutputReduction", "B50A06A40000", 0),
 ]
 
 
@@ -468,3 +513,19 @@ class TestWriteParam:
         with pytest.raises(ValueError, match="read-only"):
             await client.write_param("heating_rel_power", 40)
         assert transport.writes == []
+
+
+class TestTemp4:
+    """FHEM 4temp: signed 4 nibbles / 2560 (p76 room sensor correction)."""
+
+    @pytest.mark.parametrize(
+        ("raw", "value"), [("0000", 0.0), ("0A00", 1.0), ("FF00", -0.1), ("CE00", -5.0)]
+    )
+    def test_decode(self, raw, value) -> None:
+        param = ALL_PARAMS["p76_room_sensor_correction"]
+        payload = bytes.fromhex("000A0109" + raw)
+        assert decode_value(param, payload) == value
+
+    def test_not_writable(self) -> None:
+        with pytest.raises(ValueError, match="read-only"):
+            encode_value(ALL_PARAMS["p76_room_sensor_correction"], 1.0)

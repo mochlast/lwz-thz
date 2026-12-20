@@ -21,8 +21,16 @@ def _block_keys(group) -> list[str]:
 class TestBuildGroups:
     def test_default_groups(self) -> None:
         groups = {group.key: group for group in build_groups({})}
-        assert set(groups) == {"status", "params", "history", "energy", "clock"}
+        assert set(groups) == {
+            "status",
+            "params",
+            "history",
+            "settings",
+            "energy",
+            "clock",
+        }
         assert groups["status"].interval == 300
+        assert groups["settings"].interval == 3600
         assert groups["params"].interval == 600
         assert groups["history"].interval == 3600
         assert groups["energy"].interval == 3600
@@ -62,11 +70,12 @@ class TestUpdateData:
         # 6 status blocks + 2 history blocks + sTimedate
         assert mock_client.read_block.await_count == 9
         # 16 practice + 11 control + p75 passive cooling + p80/p83 solar
-        # + p01/p02 summer mode, p31/p32/p89 and the p37..p42 airflows
-        # (params) + relative heating/compressor power and two compressor
-        # speeds (status); the LWZ 304 Trend has no cooling option, so no
-        # p99 cooling registers.
-        assert mock_client.read_param.await_count == 45
+        # + p01/p02 summer mode, p31/p32/p89 (params) + relative
+        # heating/compressor power, two compressor speeds and output
+        # increase/reduction (status) + 6 airflows and 32 phase-3 setup
+        # values (settings); the LWZ 304 Trend has no cooling option, so
+        # no p99 cooling registers.
+        assert mock_client.read_param.await_count == 79
         assert data["value.heating_rel_power"] == 0
         assert mock_client.read_program.await_count == 9
         assert mock_client.read_energy.await_count == 12
