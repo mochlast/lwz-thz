@@ -23,7 +23,7 @@ from .thzprotocol.writeparams import WRITE_PARAMS
 PARALLEL_UPDATES = 1
 
 
-# Home Assistant 2026.12 moved the unit and the current/target temperature
+# Home Assistant (2026.11 at the latest) moved the unit and the current/target temperature
 # to native_* members and warns about the old ones (removed in 2027.11).
 _NATIVE_TEMPERATURES = hasattr(WaterHeaterEntity, "native_current_temperature")
 
@@ -43,7 +43,7 @@ class ThzWaterHeater(ThzEntity, WaterHeaterEntity):
     _attr_supported_features = WaterHeaterEntityFeature.TARGET_TEMPERATURE
     if _NATIVE_TEMPERATURES:
         _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
-    else:  # Home Assistant before 2026.12
+    else:  # older Home Assistant
         _attr_temperature_unit = UnitOfTemperature.CELSIUS
 
     def __init__(self, coordinator: ThzCoordinator) -> None:
@@ -63,7 +63,7 @@ class ThzWaterHeater(ThzEntity, WaterHeaterEntity):
     def native_target_temperature(self) -> float | None:
         return self._value("param.p04_dhw_temp_day")
 
-    if not _NATIVE_TEMPERATURES:  # Home Assistant before 2026.12
+    if not _NATIVE_TEMPERATURES:  # older Home Assistant
 
         @property
         def current_temperature(self) -> float | None:
