@@ -105,6 +105,13 @@ answered with "unknown command" or "unknown register", the integration stops
 polling it and creates no entity for it; everything else keeps working. The
 diagnostics download lists these registers under `unsupported_registers`.
 
+The integration remembers which registers it has checked, per firmware.
+The first start after setup reads every register (about a minute on the
+serial line). Later starts read only the status values and fetch the rest
+in the background, so Home Assistant's startup does not wait for the heat
+pump. A firmware update, or a new register in a release or option, triggers
+one full read again.
+
 ### Your unit is not in the list?
 
 Please help to add it. Open an [issue](https://github.com/mochlast/lwz-thz/issues)

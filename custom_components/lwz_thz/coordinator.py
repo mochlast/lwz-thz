@@ -21,6 +21,13 @@ are answered with "unknown command/register". Such a register is recorded
 as unsupported, dropped from polling and gets no entity; the rest of its
 group keeps working. Register tables come from FHEM's 4.39/5.39 profile,
 and not every firmware or model answers all of them.
+
+Which single registers were probed, and which of them are unsupported, is
+stored per config entry and firmware. Entity creation needs that answer, so
+the first start reads every group during setup (~120 telegrams, about a
+minute). Once every single register of the firmware has been probed, setup
+reads only the status group and the other groups follow in the background,
+so Home Assistant's startup does not wait for the serial line.
 """
 
 from __future__ import annotations
@@ -37,6 +44,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -81,6 +89,12 @@ _LOGGER = logging.getLogger(__name__)
 # Entities stay available (showing last values) through short outages; only a
 # connection that stays down this long marks them unavailable.
 STALE_CONNECTION_TIMEOUT = 900
+
+# Probe results (probed and unsupported single registers) per config entry.
+PROBE_STORAGE_VERSION = 1
+PROBE_SAVE_DELAY = 10
+# Groups read during setup once every single register has been probed.
+QUICK_START_GROUPS = frozenset({"status"})
 
 type ThzConfigEntry = ConfigEntry[ThzCoordinator]
 
@@ -266,6 +280,15 @@ class ThzCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._clock_lock = asyncio.Lock()
         # Data keys of single registers the unit answered "unknown" for.
         self.unsupported: set[str] = set()
+        # Data keys of single registers answered at all (value or "unknown").
+        self._probed: set[str] = set()
+        self._probe_store: Store[dict[str, Any]] = Store(
+            hass, PROBE_STORAGE_VERSION, f"{DOMAIN}.{config_entry.entry_id}"
+        )
+        # Next tick reads only QUICK_START_GROUPS (set by _async_setup).
+        self._quick_start = False
+        # Groups the quick first tick left for the background poll.
+        self.initial_poll_deferred = False
 
     async def _async_setup(self) -> None:
         try:
@@ -274,16 +297,58 @@ class ThzCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except ThzError as err:
             raise UpdateFailed(f"cannot reach heat pump: {err}") from err
         _LOGGER.info("Connected to heat pump, firmware %s", self.firmware)
+        await self._async_load_probes()
+
+    def _param_reads(self) -> list[ParamRead]:
+        return [
+            read
+            for group in self._groups
+            for read in group.reads
+            if isinstance(read, ParamRead)
+        ]
+
+    async def _async_load_probes(self) -> None:
+        """Restore the probe results stored for this firmware.
+
+        Arms the quick start only when every single register polled with the
+        current options has been probed on this firmware; otherwise the first
+        tick reads everything, so no entity is created for an unknown register.
+        """
+        stored = await self._probe_store.async_load()
+        if not stored or stored.get("firmware") != self.firmware:
+            return
+        self._probed = set(stored.get("probed", ()))
+        self.unsupported = set(stored.get("unsupported", ()))
+        self._quick_start = all(
+            read.data_key in self._probed for read in self._param_reads()
+        )
+
+    def _record_probe(self, data_key: str) -> None:
+        if data_key in self._probed:
+            return
+        self._probed.add(data_key)
+        self._probe_store.async_delay_save(self._probe_data, PROBE_SAVE_DELAY)
+
+    def _probe_data(self) -> dict[str, Any]:
+        return {
+            "firmware": self.firmware,
+            "probed": sorted(self._probed),
+            "unsupported": sorted(self.unsupported),
+        }
 
     async def _async_update_data(self) -> dict[str, Any]:
         tick_start = time.monotonic()
         data = dict(self.data or {})
         now = time.monotonic()
         any_success = False
+        quick_start, self._quick_start = self._quick_start, False
 
         for group in self._groups:
             if now < group.next_due:
                 continue
+            if quick_start and group.key not in QUICK_START_GROUPS:
+                self.initial_poll_deferred = True
+                continue  # stays due: the next refresh reads it
             try:
                 for read in group.reads:
                     await self._execute_read(read, data)
@@ -349,6 +414,7 @@ class ThzCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.firmware,
                 err,
             )
+        self._record_probe(read.data_key)
 
     async def async_shutdown(self) -> None:
         for cancel in self._prog_flush_cancel.values():
