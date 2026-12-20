@@ -9,6 +9,7 @@ from thzprotocol.writeparams import (
     ALL_PARAMS,
     CLOCK_PARAMS,
     COOLING_PARAMS,
+    SETTING_VALUES,
     STATUS_VALUES,
     WRITE_PARAMS,
     decode_value,
@@ -95,7 +96,9 @@ class TestEncodeValue:
         # The clock is read as one sTimedate block; the registers are
         # write-only for the sync and must not join the params poll group.
         assert not set(CLOCK_PARAMS) & set(WRITE_PARAMS)
-        assert ALL_PARAMS == WRITE_PARAMS | CLOCK_PARAMS | STATUS_VALUES
+        assert ALL_PARAMS == (
+            WRITE_PARAMS | CLOCK_PARAMS | STATUS_VALUES | SETTING_VALUES
+        )
 
 
 # Control parameters: FHEM %sets439539common name, register, the value
@@ -242,6 +245,18 @@ ISSUE10_PAYLOADS = [
         1.5,
     ),
     ("heating_rel_power", "sHeatingRelPower", "D00A069A0025", 37),
+    # Phase 2. On the wire the 0010 of sComprRelPower arrived DLE-escaped
+    # (00 10 10); this is the unescaped payload FHEM parsed.
+    ("compressor_rel_power", "sComprRelPower", "BC0A069B0010", 16),
+    ("p31_max_booster_stages_hc", "p31MaxBoosterStgHtg", "B00A059F0001", 1),
+    ("p32_hyst_dhw", "p32HystDHW", "6A0A0140001E", 3.0),
+    ("p89_dhw_eco", "p89DHWeco", "9D0A058D0000", 0),
+    ("p37_airflow_inlet_stage1", "p37Fanstage1AirflowInlet", "FE0A05760078", 120),
+    ("p38_airflow_inlet_stage2", "p38Fanstage2AirflowInlet", "180A05770091", 145),
+    ("p39_airflow_inlet_stage3", "p39Fanstage3AirflowInlet", "7F0A057800F7", 247),
+    ("p40_airflow_outlet_stage1", "p40Fanstage1AirflowOutlet", "0D0A05790084", 132),
+    ("p41_airflow_outlet_stage2", "p41Fanstage2AirflowOutlet", "230A057A0099", 153),
+    ("p42_airflow_outlet_stage3", "p42Fanstage3AirflowOutlet", "900A057B0104", 260),
 ]
 
 
@@ -266,6 +281,9 @@ class TestIssue10Thz504:
             ("p99_cooling_hc1_set_temp", 12, 27, 11.9, 27.1),
             ("p99_cooling_hc1_hyst_flow_temp", 0.5, 5, 0.4, 5.1),
             ("p99_cooling_hc1_hyst_room_temp", 0.5, 3, 0.4, 3.1),
+            ("p31_max_booster_stages_hc", 0, 3, -1, 4),
+            ("p32_hyst_dhw", 2, 10, 1.9, 10.1),  # FHEM pDHW, narrower
+            ("p89_dhw_eco", 0, 1, -1, 2),
         ],
     )
     def test_ranges(self, key, low, high, below, above) -> None:
@@ -281,8 +299,10 @@ class TestIssue10Thz504:
         assert set(WRITE_PARAMS) >= COOLING_PARAMS
 
     def test_status_values_are_read_only_and_not_params(self) -> None:
-        assert not set(STATUS_VALUES) & set(WRITE_PARAMS)
-        for param in STATUS_VALUES.values():
+        read_only = STATUS_VALUES | SETTING_VALUES
+        assert not set(read_only) & set(WRITE_PARAMS)
+        assert not set(STATUS_VALUES) & set(SETTING_VALUES)
+        for param in read_only.values():
             assert not param.writable
             with pytest.raises(ValueError, match="read-only"):
                 encode_value(param, 0)

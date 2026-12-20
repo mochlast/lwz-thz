@@ -11,6 +11,7 @@ from custom_components.lwz_thz.descriptions import (
 from custom_components.lwz_thz.thzprotocol.mappings import OP_MODE_REVERSE
 from custom_components.lwz_thz.thzprotocol.registers import BLOCKS, ENERGY
 from custom_components.lwz_thz.thzprotocol.writeparams import (
+    SETTING_VALUES,
     STATUS_VALUES,
     WRITE_PARAMS,
 )
@@ -24,7 +25,7 @@ def _registry_keys() -> set[str]:
     }
     keys.update(f"energy.{meter}" for meter in ENERGY)
     keys.update((CLOCK_DEVICE_TIME, CLOCK_OFFSET))
-    keys.update(f"value.{key}" for key in STATUS_VALUES)
+    keys.update(f"value.{key}" for key in STATUS_VALUES | SETTING_VALUES)
     return keys
 
 
@@ -130,6 +131,8 @@ def test_control_params_disabled_by_default() -> None:
         "p30_integral_component",
         "p49_summer_mode_temp",
         "p50_summer_mode_hysteresis",
+        "p31_max_booster_stages_hc",
+        "p32_hyst_dhw",
     )
     by_key = {d.key: d for d in NUMBERS}
     for key in control:

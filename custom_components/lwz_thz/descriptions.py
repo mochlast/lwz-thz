@@ -31,6 +31,7 @@ from homeassistant.const import (
     REVOLUTIONS_PER_MINUTE,
     EntityCategory,
     UnitOfEnergy,
+    UnitOfFrequency,
     UnitOfPower,
     UnitOfPressure,
     UnitOfTemperature,
@@ -105,6 +106,28 @@ def _temp(
         state_class=SensorStateClass.MEASUREMENT,
         entity_registry_enabled_default=enabled,
         feature=feature,
+    )
+
+
+def _compressor_speed(key: str) -> ThzSensorDescription:
+    return ThzSensorDescription(
+        key=key,
+        translation_key=key,
+        value_key=f"value.{key}",
+        device_class=SensorDeviceClass.FREQUENCY,
+        native_unit_of_measurement=UnitOfFrequency.HERTZ,
+        state_class=SensorStateClass.MEASUREMENT,
+    )
+
+
+def _airflow_setting(key: str) -> ThzSensorDescription:
+    return ThzSensorDescription(
+        key=key,
+        translation_key=key,
+        value_key=f"value.{key}",
+        device_class=SensorDeviceClass.VOLUME_FLOW_RATE,
+        native_unit_of_measurement=UnitOfVolumeFlowRate.CUBIC_METERS_PER_HOUR,
+        entity_category=EntityCategory.DIAGNOSTIC,
     )
 
 
@@ -254,6 +277,15 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
     ),
     ThzSensorDescription(
+        key="compressor_rel_power",
+        translation_key="compressor_rel_power",
+        value_key="value.compressor_rel_power",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    _compressor_speed("compressor_speed_069c"),
+    _compressor_speed("compressor_speed_069d"),
+    ThzSensorDescription(
         key="flow_rate",
         translation_key="flow_rate",
         value_key="sGlobal.flow_rate",
@@ -314,6 +346,13 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfVolumeFlowRate.CUBIC_METERS_PER_HOUR,
         state_class=SensorStateClass.MEASUREMENT,
     ),
+    # Fan stage airflows p37..p42 (read-only commissioning values)
+    _airflow_setting("p37_airflow_inlet_stage1"),
+    _airflow_setting("p38_airflow_inlet_stage2"),
+    _airflow_setting("p39_airflow_inlet_stage3"),
+    _airflow_setting("p40_airflow_outlet_stage1"),
+    _airflow_setting("p41_airflow_outlet_stage2"),
+    _airflow_setting("p42_airflow_outlet_stage3"),
     # sHistory — operating hours
     _hours("hours_compressor_heating", "sHistory.compressor_heating"),
     _hours("hours_compressor_cooling", "sHistory.compressor_cooling", enabled=False),
@@ -679,6 +718,8 @@ NUMBERS: tuple[ThzNumberDescription, ...] = (
     _control_param("p30_integral_component", unit="K·min"),
     _control_param("p49_summer_mode_temp", **_CELSIUS),
     _control_param("p50_summer_mode_hysteresis", unit="K"),
+    _control_param("p31_max_booster_stages_hc"),
+    _control_param("p32_hyst_dhw", unit="K"),
     # Active cooling HC1 (issue #10)
     _setpoint("p99_cooling_hc1_set_temp", feature=FEATURE_COOLING),
     _curve_param("p99_cooling_hc1_hyst_flow_temp", unit="K", feature=FEATURE_COOLING),
@@ -736,6 +777,13 @@ SWITCHES: tuple[ThzSwitchDescription, ...] = (
         value_key="param.p80_enable_solar",
         entity_category=EntityCategory.CONFIG,
         feature=FEATURE_SOLAR,
+    ),
+    ThzSwitchDescription(
+        key="p89_dhw_eco",
+        translation_key="p89_dhw_eco",
+        param_key="p89_dhw_eco",
+        value_key="param.p89_dhw_eco",
+        entity_category=EntityCategory.CONFIG,
     ),
     ThzSwitchDescription(
         key="p99_cooling_hc1_switch",

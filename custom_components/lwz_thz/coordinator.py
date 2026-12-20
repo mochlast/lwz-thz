@@ -69,7 +69,12 @@ from .thzprotocol.errors import ThzUnknownCommandError, ThzUnknownRegisterError
 from .thzprotocol.programs import PROGRAM_SLOTS, normalize_slot
 from .thzprotocol.registers import ENERGY
 from .thzprotocol.timing import GROUP_ERROR_BACKOFF, MIN_POLL_INTERVAL
-from .thzprotocol.writeparams import COOLING_PARAMS, STATUS_VALUES, WRITE_PARAMS
+from .thzprotocol.writeparams import (
+    COOLING_PARAMS,
+    SETTING_VALUES,
+    STATUS_VALUES,
+    WRITE_PARAMS,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -201,6 +206,7 @@ def build_groups(options: dict[str, Any]) -> list[PollGroup]:
             key="params",
             interval=interval(OPT_INTERVAL_PARAMS, DEFAULT_INTERVAL_PARAMS),
             reads=tuple(ParamRead(key) for key in param_keys)
+            + tuple(ParamRead(key, prefix="value") for key in SETTING_VALUES)
             + tuple(ProgramRead(key) for key in PROGRAM_SLOTS),
         ),
         PollGroup(

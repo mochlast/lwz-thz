@@ -277,6 +277,33 @@
       },
       "heating_rel_power": {
         "name": "Relative heating power"
+      },
+      "compressor_rel_power": {
+        "name": "Relative compressor power"
+      },
+      "compressor_speed_069c": {
+        "name": "Compressor speed"
+      },
+      "compressor_speed_069d": {
+        "name": "Compressor speed demand"
+      },
+      "p37_airflow_inlet_stage1": {
+        "name": "Supply airflow fan stage 1 (p37)"
+      },
+      "p38_airflow_inlet_stage2": {
+        "name": "Supply airflow fan stage 2 (p38)"
+      },
+      "p39_airflow_inlet_stage3": {
+        "name": "Supply airflow fan stage 3 (p39)"
+      },
+      "p40_airflow_outlet_stage1": {
+        "name": "Extract airflow fan stage 1 (p40)"
+      },
+      "p41_airflow_outlet_stage2": {
+        "name": "Extract airflow fan stage 2 (p41)"
+      },
+      "p42_airflow_outlet_stage3": {
+        "name": "Extract airflow fan stage 3 (p42)"
       }
     },
     "binary_sensor": {
@@ -463,6 +490,12 @@
       },
       "p99_cooling_hc1_hyst_room_temp": {
         "name": "Cooling hysteresis room temperature HC1"
+      },
+      "p31_max_booster_stages_hc": {
+        "name": "Max. booster stages heating (p31)"
+      },
+      "p32_hyst_dhw": {
+        "name": "DHW hysteresis (p32)"
       }
     },
     "select": {
@@ -619,6 +652,9 @@
       },
       "p99_cooling_hc1_switch": {
         "name": "Cooling HC1"
+      },
+      "p89_dhw_eco": {
+        "name": "DHW eco mode (p89)"
       }
     }
   },

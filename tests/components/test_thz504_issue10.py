@@ -42,6 +42,11 @@ THZ504_VALUES = {
     "p99_cooling_hc1_hyst_flow_temp": 3.0,
     "p99_cooling_hc1_hyst_room_temp": 1.5,
     "heating_rel_power": 37,
+    "compressor_rel_power": 16,
+    "compressor_speed_069c": 38,
+    "p37_airflow_inlet_stage1": 120,
+    "p42_airflow_outlet_stage3": 260,
+    "p89_dhw_eco": 1,
 }
 
 
@@ -239,3 +244,24 @@ class TestUnsupportedRegisters:
         groups = {group.key: group for group in coordinator._groups}
         assert groups["params"].consecutive_errors == 1
         assert not coordinator.unsupported
+
+    async def test_phase2_entities(self, hass: HomeAssistant, mock_client) -> None:
+        _serve(mock_client, THZ504_VALUES)
+        entry = _entry("THZ 504")
+        await _setup(hass, entry, mock_client)
+        speed = hass.states.get(
+            _entity_id(hass, "sensor", entry, "compressor_speed_069c")
+        )
+        assert speed.state == "38"
+        assert speed.attributes["unit_of_measurement"] == "Hz"
+        power = _entity_id(hass, "sensor", entry, "compressor_rel_power")
+        assert hass.states.get(power).state == "16"
+        airflow = _entity_id(hass, "sensor", entry, "p42_airflow_outlet_stage3")
+        assert hass.states.get(airflow).state == "260"
+        registry = er.async_get(hass)
+        assert registry.async_get(airflow).entity_category == "diagnostic"
+        eco = _entity_id(hass, "switch", entry, "p89_dhw_eco")
+        assert hass.states.get(eco).state == "on"
+        # Control parameters stay disabled until someone opts in.
+        p32 = _entity_id(hass, "number", entry, "p32_hyst_dhw")
+        assert registry.async_get(p32).disabled_by is not None

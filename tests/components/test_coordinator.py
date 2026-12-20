@@ -62,9 +62,11 @@ class TestUpdateData:
         # 6 status blocks + 2 history blocks + sTimedate
         assert mock_client.read_block.await_count == 9
         # 16 practice + 11 control + p75 passive cooling + p80/p83 solar
-        # + p01/p02 summer mode (params) + heating_rel_power (status); the
-        # LWZ 304 Trend has no cooling option, so no p99 cooling registers.
-        assert mock_client.read_param.await_count == 33
+        # + p01/p02 summer mode, p31/p32/p89 and the p37..p42 airflows
+        # (params) + relative heating/compressor power and two compressor
+        # speeds (status); the LWZ 304 Trend has no cooling option, so no
+        # p99 cooling registers.
+        assert mock_client.read_param.await_count == 45
         assert data["value.heating_rel_power"] == 0
         assert mock_client.read_program.await_count == 9
         assert mock_client.read_energy.await_count == 12

@@ -28,8 +28,11 @@ reconnect handling and per-group poll intervals.
   range applies
 - **Passive cooling** (p75) as a select: off, exhaust air, supply air,
   bypass module, summer cassette
-- **Summer mode room setpoints** HC1 (day and night) and the **relative
-  heating power** (FHEM `sHeatingRelPower`)
+- **Summer mode room setpoints** HC1 (day and night), **relative heating
+  and compressor power** and **compressor speed** (Hz)
+- **Fan stage airflows** p37–p42 as read-only diagnostic sensors, DHW eco
+  mode (p89), and as control parameters p31 (max. booster stages heating)
+  and p32 (DHW hysteresis)
 - **Active cooling HC1** (option *Active cooling*, on by default for
   LWZ/THZ 504): cooling on/off, cooling setpoint and the flow and room
   temperature hystereses
