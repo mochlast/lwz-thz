@@ -3,6 +3,7 @@
 from unittest.mock import patch
 
 from custom_components.lwz_thz.const import (
+    OPT_ENABLE_COOLING,
     OPT_ENABLE_HC2,
     OPT_ENABLE_SOLAR,
     OPT_INTERVAL_CLOCK,
@@ -42,6 +43,7 @@ async def test_options_flow_updates_and_reloads(
         OPT_INTERVAL_CLOCK: 1800,
         OPT_ENABLE_HC2: False,
         OPT_ENABLE_SOLAR: True,
+        OPT_ENABLE_COOLING: False,
     }
     with patch("custom_components.lwz_thz.ThzClient", return_value=mock_client):
         result = await hass.config_entries.options.async_configure(
@@ -57,7 +59,9 @@ async def test_options_flow_updates_and_reloads(
     groups = {group.key: group for group in coordinator._groups}
     assert groups["status"].interval == 120
     assert groups["clock"].interval == 1800
-    status_blocks = [read.block_key for read in groups["status"].reads]
+    status_blocks = [
+        read.block_key for read in groups["status"].reads if hasattr(read, "block_key")
+    ]
     assert "sSol" in status_blocks
 
 

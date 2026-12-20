@@ -20,7 +20,7 @@ from .const import WRITE_DEBOUNCE
 from .coordinator import ThzConfigEntry, ThzCoordinator
 from .descriptions import NUMBERS, ThzNumberDescription
 from .entity import ThzEntity
-from .sensor import _enabled_features
+from .sensor import _enabled_features, _wanted
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,7 +36,7 @@ async def async_setup_entry(
     async_add_entities(
         ThzNumber(entry.runtime_data, description)
         for description in NUMBERS
-        if description.feature is None or description.feature in features
+        if _wanted(entry, description, features)
     )
 
 

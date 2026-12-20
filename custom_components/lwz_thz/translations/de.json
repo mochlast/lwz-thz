@@ -274,6 +274,9 @@
       },
       "energy_boost_hc_total": {
         "name": "Heizstab Heizen gesamt"
+      },
+      "heating_rel_power": {
+        "name": "Relative Heizleistung"
       }
     },
     "binary_sensor": {
@@ -445,6 +448,21 @@
       },
       "p83_dhw_temp_solar": {
         "name": "Warmwasser-Soll Solar (p83)"
+      },
+      "p01_room_temp_day_summer": {
+        "name": "Raum-Soll Tag, Sommerbetrieb"
+      },
+      "p02_room_temp_night_summer": {
+        "name": "Raum-Soll Nacht, Sommerbetrieb"
+      },
+      "p99_cooling_hc1_set_temp": {
+        "name": "Kühlen Soll HK1"
+      },
+      "p99_cooling_hc1_hyst_flow_temp": {
+        "name": "Kühlen Hysterese Vorlauftemperatur HK1"
+      },
+      "p99_cooling_hc1_hyst_room_temp": {
+        "name": "Kühlen Hysterese Raumtemperatur HK1"
       }
     },
     "select": {
@@ -598,6 +616,9 @@
       },
       "p80_enable_solar": {
         "name": "Solar aktiv (p80)"
+      },
+      "p99_cooling_hc1_switch": {
+        "name": "Kühlen HK1"
       }
     }
   },
@@ -614,7 +635,8 @@
           "interval_energy": "Intervall Energiezähler",
           "interval_clock": "Intervall Geräteuhr",
           "enable_hc2": "Heizkreis 2 vorhanden",
-          "enable_solar": "Solaranlage vorhanden"
+          "enable_solar": "Solaranlage vorhanden",
+          "enable_cooling": "Aktive Kühlung (Heizkreis 1)"
         }
       }
     }

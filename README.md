@@ -28,6 +28,11 @@ reconnect handling and per-group poll intervals.
   range applies
 - **Passive cooling** (p75) as a select: off, exhaust air, supply air,
   bypass module, summer cassette
+- **Summer mode room setpoints** HC1 (day and night) and the **relative
+  heating power** (FHEM `sHeatingRelPower`)
+- **Active cooling HC1** (option *Active cooling*, on by default for
+  LWZ/THZ 504): cooling on/off, cooling setpoint and the flow and room
+  temperature hystereses
 - **Solar** (option *Solar system installed*): collector, solar DHW and solar
   flow temperature, solar pump, *Solar enabled* (p80) and the solar DHW
   setpoint (p83)
@@ -75,9 +80,15 @@ per version.
 |---|---|---|---|
 | Stiebel Eltron LWZ 304 Trend | 5.09 | Tested (maintainer's unit) | Reference for all features |
 | Tecalor THZ 5.5 eco | 7.02 | Tested by a user ([#3](https://github.com/mochlast/lwz-thz/issues/3)) | Compressor state from the display bit; Pel sent in W, converted to kW. *Evaporator ice monitor* and *EVU release* are not reliable yet |
+| Tecalor THZ 504 | 7.59 | Tested by a user ([#10](https://github.com/mochlast/lwz-thz/issues/10)) | Compressor state from the display bit and Pel in W, as on 7.02. Summer mode setpoints, relative heating power and the cooling parameters confirmed against FHEM |
 | Tecalor THZ 403 SOL | 4.39 | Tested by a user ([#5](https://github.com/mochlast/lwz-thz/issues/5)) | Solar values confirmed. Passive cooling (p75) offers only off / exhaust air / supply air; the option names are not confirmed on 4.x yet |
 | Other LWZ/THZ 30x/40x | 4.x, 5.x | Expected to work, not tested | |
 | LWZ/THZ with firmware 2.x | 2.06, 2.14 | Not supported | Different register layout |
+
+Not every unit knows every register. When a parameter or status value is
+answered with "unknown command" or "unknown register", the integration stops
+polling it and creates no entity for it; everything else keeps working. The
+diagnostics download lists these registers under `unsupported_registers`.
 
 ### Your unit is not in the list?
 
@@ -119,7 +130,7 @@ Tecalor THZ* → pick serial port (or ser2net host) — the connection is
 verified by reading the firmware version. The last step asks which unit this
 is: the service interface reports a firmware version but no model, so the
 name shown in the device registry cannot be detected. Model, poll intervals
-and HC2/solar support are all changeable later via the integration's
+and HC2/solar/cooling support are all changeable later via the integration's
 *Configure* dialog.
 
 ### Write ranges

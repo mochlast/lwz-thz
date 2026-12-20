@@ -3,11 +3,19 @@
 from unittest.mock import MagicMock
 
 from custom_components.lwz_thz.const import OPT_ENABLE_SOLAR, OPT_INTERVAL_STATUS
-from custom_components.lwz_thz.coordinator import ThzCoordinator, build_groups
+from custom_components.lwz_thz.coordinator import (
+    BlockRead,
+    ThzCoordinator,
+    build_groups,
+)
 from custom_components.lwz_thz.thzprotocol.errors import ThzTimeoutError
 from homeassistant.core import HomeAssistant
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+
+def _block_keys(group) -> list[str]:
+    return [read.block_key for read in group.reads if isinstance(read, BlockRead)]
 
 
 class TestBuildGroups:
@@ -19,7 +27,7 @@ class TestBuildGroups:
         assert groups["history"].interval == 3600
         assert groups["energy"].interval == 3600
         assert groups["clock"].interval == 3600
-        status_blocks = [read.block_key for read in groups["status"].reads]
+        status_blocks = _block_keys(groups["status"])
         assert "sGlobal" in status_blocks
         assert "sSol" not in status_blocks
         assert "sHC2" not in status_blocks
@@ -29,7 +37,7 @@ class TestBuildGroups:
             group.key: group
             for group in build_groups({OPT_ENABLE_SOLAR: True, OPT_INTERVAL_STATUS: 10})
         }
-        status_blocks = [read.block_key for read in groups["status"].reads]
+        status_blocks = _block_keys(groups["status"])
         assert "sSol" in status_blocks
         assert groups["status"].interval == 60  # clamped to MIN_POLL_INTERVAL
 
@@ -54,7 +62,10 @@ class TestUpdateData:
         # 6 status blocks + 2 history blocks + sTimedate
         assert mock_client.read_block.await_count == 9
         # 16 practice + 11 control + p75 passive cooling + p80/p83 solar
-        assert mock_client.read_param.await_count == 30
+        # + p01/p02 summer mode (params) + heating_rel_power (status); the
+        # LWZ 304 Trend has no cooling option, so no p99 cooling registers.
+        assert mock_client.read_param.await_count == 33
+        assert data["value.heating_rel_power"] == 0
         assert mock_client.read_program.await_count == 9
         assert mock_client.read_energy.await_count == 12
 

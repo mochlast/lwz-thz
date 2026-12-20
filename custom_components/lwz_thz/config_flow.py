@@ -39,6 +39,7 @@ from .const import (
     DEFAULT_TCP_PORT,
     DOMAIN,
     KNOWN_MODELS,
+    OPT_ENABLE_COOLING,
     OPT_ENABLE_HC2,
     OPT_ENABLE_SOLAR,
     OPT_INTERVAL_CLOCK,
@@ -47,6 +48,7 @@ from .const import (
     OPT_INTERVAL_PARAMS,
     OPT_INTERVAL_STATUS,
     OPT_MODEL,
+    cooling_enabled,
     suggest_model,
 )
 from .thzprotocol import ThzClient, ThzConnectionError, ThzError
@@ -277,6 +279,9 @@ class LwzThzOptionsFlow(OptionsFlow):
                 ): BooleanSelector(),
                 vol.Required(
                     OPT_ENABLE_SOLAR, default=options.get(OPT_ENABLE_SOLAR, False)
+                ): BooleanSelector(),
+                vol.Required(
+                    OPT_ENABLE_COOLING, default=cooling_enabled(options)
                 ): BooleanSelector(),
             }
         )

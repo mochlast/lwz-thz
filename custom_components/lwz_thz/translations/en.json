@@ -274,6 +274,9 @@
       },
       "energy_boost_hc_total": {
         "name": "Booster heating total"
+      },
+      "heating_rel_power": {
+        "name": "Relative heating power"
       }
     },
     "binary_sensor": {
@@ -445,6 +448,21 @@
       },
       "p83_dhw_temp_solar": {
         "name": "DHW setpoint solar (p83)"
+      },
+      "p01_room_temp_day_summer": {
+        "name": "Room setpoint day, summer mode"
+      },
+      "p02_room_temp_night_summer": {
+        "name": "Room setpoint night, summer mode"
+      },
+      "p99_cooling_hc1_set_temp": {
+        "name": "Cooling setpoint HC1"
+      },
+      "p99_cooling_hc1_hyst_flow_temp": {
+        "name": "Cooling hysteresis flow temperature HC1"
+      },
+      "p99_cooling_hc1_hyst_room_temp": {
+        "name": "Cooling hysteresis room temperature HC1"
       }
     },
     "select": {
@@ -598,6 +616,9 @@
       },
       "p80_enable_solar": {
         "name": "Solar enabled (p80)"
+      },
+      "p99_cooling_hc1_switch": {
+        "name": "Cooling HC1"
       }
     }
   },
@@ -614,7 +635,8 @@
           "interval_energy": "Energy meter interval",
           "interval_clock": "Device clock interval",
           "enable_hc2": "Heating circuit 2 installed",
-          "enable_solar": "Solar system installed"
+          "enable_solar": "Solar system installed",
+          "enable_cooling": "Active cooling (heating circuit 1)"
         }
       }
     }

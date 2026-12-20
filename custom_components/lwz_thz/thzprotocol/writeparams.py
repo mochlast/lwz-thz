@@ -45,10 +45,15 @@ class WriteParamDef:
     min: float = 0
     max: float = 0
     step: float = 1
+    # Read-only values (FHEM getsonly) share the register layout but are
+    # never written.
+    writable: bool = True
 
 
 def encode_value(param: WriteParamDef, value: float | str) -> str:
     """Validate and encode a value into the hex field of a SET frame."""
+    if not param.writable:
+        raise ValueError(f"{param.key}: read-only register")
     if param.type is WriteType.OPMODE2:
         if not isinstance(value, str) or value not in OP_MODE_REVERSE:
             raise ValueError(
@@ -175,6 +180,49 @@ WRITE_PARAMS: dict[str, WriteParamDef] = {
         # Solar (issue #5). Both answer on units without a solar circuit too.
         WriteParamDef("p80_enable_solar", "0A03C1", WriteType.CLEAN1, 0, 1),
         WriteParamDef("p83_dhw_temp_solar", "0A05BE", WriteType.TEMP5, 10, 75, 0.1),
+        # Room setpoints HC1 while the unit is in summer mode (issue #10).
+        # FHEM %sets439539common, range 12..32 °C. Confirmed on a THZ 504
+        # (7.59): 0B0569 -> 00D2 = 21.0 °C, 0B056B -> 012C = 30.0 °C.
+        WriteParamDef(
+            "p01_room_temp_day_summer", "0B0569", WriteType.TEMP5, 12, 32, 0.1
+        ),
+        WriteParamDef(
+            "p02_room_temp_night_summer", "0B056B", WriteType.TEMP5, 12, 32, 0.1
+        ),
+        # Active cooling HC1 (FHEM %sets539only, issue #10). Only units that
+        # can cool (THZ/LWZ 504 ...) use them; polled behind the cooling
+        # option. Ranges are FHEM's. Read on a THZ 504 (7.59): switch 0,
+        # setpoint 19.0 °C, flow hysteresis 3.0 K, room hysteresis 1.5 K.
+        WriteParamDef("p99_cooling_hc1_switch", "0B0287", WriteType.CLEAN1, 0, 1),
+        WriteParamDef(
+            "p99_cooling_hc1_set_temp", "0B0582", WriteType.TEMP5, 12, 27, 0.1
+        ),
+        WriteParamDef(
+            "p99_cooling_hc1_hyst_flow_temp", "0B0583", WriteType.TEMP5, 0.5, 5, 0.1
+        ),
+        WriteParamDef(
+            "p99_cooling_hc1_hyst_room_temp", "0B0584", WriteType.TEMP5, 0.5, 3, 0.1
+        ),
+    )
+}
+
+# Writable parameters that belong to the active cooling option.
+COOLING_PARAMS: frozenset[str] = frozenset(
+    {
+        "p99_cooling_hc1_switch",
+        "p99_cooling_hc1_set_temp",
+        "p99_cooling_hc1_hyst_flow_temp",
+        "p99_cooling_hc1_hyst_room_temp",
+    }
+)
+
+# Read-only single-register values (FHEM %getsonly539), polled with the
+# status blocks. FHEM types them 1clean, unit %.
+STATUS_VALUES: dict[str, WriteParamDef] = {
+    param.key: param
+    for param in (
+        # THZ 504 (7.59): 0A069A -> 0025 = 37 %.
+        WriteParamDef("heating_rel_power", "0A069A", WriteType.CLEAN1, writable=False),
     )
 }
 
@@ -194,5 +242,5 @@ CLOCK_PARAMS: dict[str, WriteParamDef] = {
     )
 }
 
-# Everything the client can read and write by key.
-ALL_PARAMS: dict[str, WriteParamDef] = WRITE_PARAMS | CLOCK_PARAMS
+# Everything the client can read (and, if writable, write) by key.
+ALL_PARAMS: dict[str, WriteParamDef] = WRITE_PARAMS | CLOCK_PARAMS | STATUS_VALUES

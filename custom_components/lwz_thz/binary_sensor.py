@@ -9,7 +9,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .coordinator import ThzConfigEntry
 from .descriptions import BINARY_SENSORS, ThzBinarySensorDescription
 from .entity import ThzEntity
-from .sensor import _enabled_features
+from .sensor import _enabled_features, _wanted
 
 PARALLEL_UPDATES = 0
 
@@ -24,7 +24,7 @@ async def async_setup_entry(
     async_add_entities(
         ThzBinarySensor(entry.runtime_data, description.for_firmware(firmware))
         for description in BINARY_SENSORS
-        if description.feature is None or description.feature in features
+        if _wanted(entry, description, features)
     )
 
 

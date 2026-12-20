@@ -9,7 +9,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .coordinator import ThzConfigEntry
 from .descriptions import SELECTS, ThzSelectDescription
 from .entity import ThzEntity
-from .sensor import _enabled_features
+from .sensor import _enabled_features, _wanted
 
 PARALLEL_UPDATES = 1
 
@@ -24,7 +24,7 @@ async def async_setup_entry(
     async_add_entities(
         ThzSelect(entry.runtime_data, description.for_firmware(firmware))
         for description in SELECTS
-        if description.feature is None or description.feature in features
+        if _wanted(entry, description, features)
     )
 
 

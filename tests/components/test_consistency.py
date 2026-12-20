@@ -10,7 +10,10 @@ from custom_components.lwz_thz.descriptions import (
 )
 from custom_components.lwz_thz.thzprotocol.mappings import OP_MODE_REVERSE
 from custom_components.lwz_thz.thzprotocol.registers import BLOCKS, ENERGY
-from custom_components.lwz_thz.thzprotocol.writeparams import WRITE_PARAMS
+from custom_components.lwz_thz.thzprotocol.writeparams import (
+    STATUS_VALUES,
+    WRITE_PARAMS,
+)
 
 
 def _registry_keys() -> set[str]:
@@ -21,6 +24,7 @@ def _registry_keys() -> set[str]:
     }
     keys.update(f"energy.{meter}" for meter in ENERGY)
     keys.update((CLOCK_DEVICE_TIME, CLOCK_OFFSET))
+    keys.update(f"value.{key}" for key in STATUS_VALUES)
     return keys
 
 

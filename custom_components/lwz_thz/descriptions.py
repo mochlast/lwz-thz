@@ -1,7 +1,8 @@
 """Entity descriptions — HA presentation only, protocol facts live in thzprotocol.
 
 Each description references a coordinator data key (``value_key``, format
-``<block>.<field>``, ``energy.<meter>`` or a derived ``clock.*`` key). A
+``<block>.<field>``, ``energy.<meter>``, ``param.<key>``, ``value.<key>`` or
+a derived ``clock.*`` key). A
 consistency test asserts that every referenced key exists.
 """
 
@@ -37,7 +38,7 @@ from homeassistant.const import (
     UnitOfVolumeFlowRate,
 )
 
-from .const import FEATURE_HC2, FEATURE_SOLAR
+from .const import FEATURE_COOLING, FEATURE_HC2, FEATURE_SOLAR
 from .thzprotocol.registers import ENERGY
 from .thzprotocol.writeparams import WRITE_PARAMS
 
@@ -243,6 +244,15 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
     _pressure("pressure_hc_water", "sGlobal.pressure_hc_water"),
     _power_kw("actual_power_qc", "sGlobal.actual_power_qc"),
     _power_kw("actual_power_pel", "sGlobal.actual_power_pel"),
+    # FHEM sHeatingRelPower (5.39 profile, issue #10): rises while a heating
+    # demand builds up and falls once the compressor covers it.
+    ThzSensorDescription(
+        key="heating_rel_power",
+        translation_key="heating_rel_power",
+        value_key="value.heating_rel_power",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
     ThzSensorDescription(
         key="flow_rate",
         translation_key="flow_rate",
@@ -539,7 +549,10 @@ class ThzSwitchDescription(SwitchEntityDescription):
 
 
 def _setpoint(
-    key: str, *, category: EntityCategory | None = None
+    key: str,
+    *,
+    category: EntityCategory | None = None,
+    feature: str | None = None,
 ) -> ThzNumberDescription:
     param = WRITE_PARAMS[key]
     return ThzNumberDescription(
@@ -554,6 +567,7 @@ def _setpoint(
         native_step=param.step,
         mode=NumberMode.BOX,
         entity_category=category,
+        feature=feature,
     )
 
 
@@ -589,7 +603,9 @@ def _stage_select(
     )
 
 
-def _curve_param(key: str, *, unit: str | None = None) -> ThzNumberDescription:
+def _curve_param(
+    key: str, *, unit: str | None = None, feature: str | None = None
+) -> ThzNumberDescription:
     param = WRITE_PARAMS[key]
     return ThzNumberDescription(
         key=key,
@@ -602,6 +618,7 @@ def _curve_param(key: str, *, unit: str | None = None) -> ThzNumberDescription:
         native_step=param.step,
         mode=NumberMode.BOX,
         entity_category=EntityCategory.CONFIG,
+        feature=feature,
     )
 
 
@@ -639,6 +656,9 @@ NUMBERS: tuple[ThzNumberDescription, ...] = (
     _setpoint("p02_room_temp_night"),
     _setpoint("p04_dhw_temp_day"),
     _setpoint("p05_dhw_temp_night"),
+    # Room setpoints HC1 in summer mode (issue #10)
+    _setpoint("p01_room_temp_day_summer", category=EntityCategory.CONFIG),
+    _setpoint("p02_room_temp_night_summer", category=EntityCategory.CONFIG),
     _duration_number("p43_unsched_vent_stage3"),
     _duration_number("p44_unsched_vent_stage2"),
     _duration_number("p45_unsched_vent_stage1"),
@@ -659,6 +679,10 @@ NUMBERS: tuple[ThzNumberDescription, ...] = (
     _control_param("p30_integral_component", unit="K·min"),
     _control_param("p49_summer_mode_temp", **_CELSIUS),
     _control_param("p50_summer_mode_hysteresis", unit="K"),
+    # Active cooling HC1 (issue #10)
+    _setpoint("p99_cooling_hc1_set_temp", feature=FEATURE_COOLING),
+    _curve_param("p99_cooling_hc1_hyst_flow_temp", unit="K", feature=FEATURE_COOLING),
+    _curve_param("p99_cooling_hc1_hyst_room_temp", unit="K", feature=FEATURE_COOLING),
     # Solar
     ThzNumberDescription(
         key="p83_dhw_temp_solar",
@@ -712,5 +736,12 @@ SWITCHES: tuple[ThzSwitchDescription, ...] = (
         value_key="param.p80_enable_solar",
         entity_category=EntityCategory.CONFIG,
         feature=FEATURE_SOLAR,
+    ),
+    ThzSwitchDescription(
+        key="p99_cooling_hc1_switch",
+        translation_key="p99_cooling_hc1_switch",
+        param_key="p99_cooling_hc1_switch",
+        value_key="param.p99_cooling_hc1_switch",
+        feature=FEATURE_COOLING,
     ),
 )

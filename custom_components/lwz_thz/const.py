@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 DOMAIN = "lwz_thz"
 
 # Config entry data
@@ -24,6 +27,7 @@ OPT_INTERVAL_ENERGY = "interval_energy"
 OPT_INTERVAL_CLOCK = "interval_clock"
 OPT_ENABLE_HC2 = "enable_hc2"
 OPT_ENABLE_SOLAR = "enable_solar"
+OPT_ENABLE_COOLING = "enable_cooling"
 
 DEFAULT_INTERVAL_STATUS = 300
 DEFAULT_INTERVAL_PARAMS = 600
@@ -44,6 +48,12 @@ WRITE_DEBOUNCE = 1.0
 # Feature identifiers used by entity descriptions
 FEATURE_HC2 = "hc2"
 FEATURE_SOLAR = "solar"
+FEATURE_COOLING = "cooling"
+
+# Units with active (reversible) cooling. On these the cooling option starts
+# switched on; the user can change it in the options flow either way.
+# The 504 is confirmed (issue #10); extend only with evidence.
+MODELS_WITH_COOLING = ("LWZ 504", "THZ 504")
 
 # Device model. Asked once in the config flow, editable in the options flow —
 # the protocol has no reliable model identifier, only a firmware version.
@@ -99,3 +109,10 @@ def manufacturer_for(model: str) -> str:
     if model.upper().startswith("LWZ"):
         return "Stiebel Eltron"
     return "Stiebel Eltron / Tecalor"
+
+
+def cooling_enabled(options: Mapping[str, Any]) -> bool:
+    """Active cooling option; defaults to on for models known to cool."""
+    if OPT_ENABLE_COOLING in options:
+        return bool(options[OPT_ENABLE_COOLING])
+    return options.get(OPT_MODEL, DEFAULT_MODEL) in MODELS_WITH_COOLING

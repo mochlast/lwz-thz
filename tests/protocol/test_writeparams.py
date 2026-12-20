@@ -8,6 +8,8 @@ from thzprotocol.errors import ThzValueRejectedError, ThzWriteVerifyError
 from thzprotocol.writeparams import (
     ALL_PARAMS,
     CLOCK_PARAMS,
+    COOLING_PARAMS,
+    STATUS_VALUES,
     WRITE_PARAMS,
     decode_value,
     encode_value,
@@ -93,7 +95,7 @@ class TestEncodeValue:
         # The clock is read as one sTimedate block; the registers are
         # write-only for the sync and must not join the params poll group.
         assert not set(CLOCK_PARAMS) & set(WRITE_PARAMS)
-        assert ALL_PARAMS == WRITE_PARAMS | CLOCK_PARAMS
+        assert ALL_PARAMS == WRITE_PARAMS | CLOCK_PARAMS | STATUS_VALUES
 
 
 # Control parameters: FHEM %sets439539common name, register, the value
@@ -212,6 +214,78 @@ class TestPassiveCoolingSolar:
             "0003",
             "0004",
         ]
+
+
+# Issue #10: real GET answers from a THZ 504 (firmware 7.59), taken from
+# the FHEM log "Parse message: ..." lines (checksum, echo, value). The
+# decoded value is what FHEM printed for the same answer.
+ISSUE10_PAYLOADS = [
+    ("p01_room_temp_day_summer", "p01RoomTempDayHC1SummerMode", "4C0B056900D2", 21.0),
+    (
+        "p02_room_temp_night_summer",
+        "p02RoomTempNightHC1SummerMode",
+        "A90B056B012C",
+        30.0,
+    ),
+    ("p99_cooling_hc1_switch", "p99CoolingHC1Switch", "950B02870000", 0),
+    ("p99_cooling_hc1_set_temp", "p99CoolingHC1SetTemp", "510B058200BE", 19.0),
+    (
+        "p99_cooling_hc1_hyst_flow_temp",
+        "p99CoolingHC1HysterFlowTemp",
+        "B20B0583001E",
+        3.0,
+    ),
+    (
+        "p99_cooling_hc1_hyst_room_temp",
+        "p99CoolingHC1HysterRoomTemp",
+        "A40B0584000F",
+        1.5,
+    ),
+    ("heating_rel_power", "sHeatingRelPower", "D00A069A0025", 37),
+]
+
+
+class TestIssue10Thz504:
+    @pytest.mark.parametrize(("key", "fhem", "payload", "value"), ISSUE10_PAYLOADS)
+    def test_real_answer_checksum(self, key, fhem, payload, value) -> None:
+        raw = bytes.fromhex(payload)
+        assert raw[0] == framing.checksum(framing.HEADER_GET, raw[1:]), fhem
+
+    @pytest.mark.parametrize(("key", "fhem", "payload", "value"), ISSUE10_PAYLOADS)
+    def test_register_and_decoding(self, key, fhem, payload, value) -> None:
+        param = ALL_PARAMS[key]
+        assert payload[2:8] == param.command, fhem
+        assert decode_value(param, bytes.fromhex(payload)) == value
+
+    @pytest.mark.parametrize(
+        ("key", "low", "high", "below", "above"),
+        [  # FHEM argMin/argMax
+            ("p01_room_temp_day_summer", 12, 32, 11.9, 32.1),
+            ("p02_room_temp_night_summer", 12, 32, 11.9, 32.1),
+            ("p99_cooling_hc1_switch", 0, 1, -1, 2),
+            ("p99_cooling_hc1_set_temp", 12, 27, 11.9, 27.1),
+            ("p99_cooling_hc1_hyst_flow_temp", 0.5, 5, 0.4, 5.1),
+            ("p99_cooling_hc1_hyst_room_temp", 0.5, 3, 0.4, 3.1),
+        ],
+    )
+    def test_ranges(self, key, low, high, below, above) -> None:
+        param = WRITE_PARAMS[key]
+        encode_value(param, low)
+        encode_value(param, high)
+        with pytest.raises(ValueError):
+            encode_value(param, below)
+        with pytest.raises(ValueError):
+            encode_value(param, above)
+
+    def test_cooling_params_are_writable_params(self) -> None:
+        assert set(WRITE_PARAMS) >= COOLING_PARAMS
+
+    def test_status_values_are_read_only_and_not_params(self) -> None:
+        assert not set(STATUS_VALUES) & set(WRITE_PARAMS)
+        for param in STATUS_VALUES.values():
+            assert not param.writable
+            with pytest.raises(ValueError, match="read-only"):
+                encode_value(param, 0)
 
 
 class TestDecodeValue:
@@ -364,4 +438,13 @@ class TestWriteParam:
 
         with pytest.raises(ValueError):
             await client.write_param("p07_fan_stage_day", 4)
+        assert transport.writes == []
+
+    async def test_read_only_value_sends_nothing(self) -> None:
+        transport = FakeTransport()
+        client = ThzClient(lambda: transport)
+        await client.connect()
+
+        with pytest.raises(ValueError, match="read-only"):
+            await client.write_param("heating_rel_power", 40)
         assert transport.writes == []

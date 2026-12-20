@@ -15,6 +15,12 @@ against poll ticks that read the register before the write finished.
 The device clock is polled on its own interval; its offset to HA's wall
 clock is computed at read time. Syncing it is an explicit action (button)
 that writes only the clock fields that are off — never automatically.
+
+Single-register reads (parameters, status values) the unit does not know
+are answered with "unknown command/register". Such a register is recorded
+as unsupported, dropped from polling and gets no entity; the rest of its
+group keeps working. Register tables come from FHEM's 4.39/5.39 profile,
+and not every firmware or model answers all of them.
 """
 
 from __future__ import annotations
@@ -50,6 +56,7 @@ from .const import (
     OPT_INTERVAL_STATUS,
     TICK_INTERVAL,
     WRITE_DEBOUNCE,
+    cooling_enabled,
 )
 from .thzprotocol import ThzClient, ThzError, ThzNotConnectedError
 from .thzprotocol.clock import (
@@ -58,10 +65,11 @@ from .thzprotocol.clock import (
     plan_clock_sync,
     safe_write_delay,
 )
+from .thzprotocol.errors import ThzUnknownCommandError, ThzUnknownRegisterError
 from .thzprotocol.programs import PROGRAM_SLOTS, normalize_slot
 from .thzprotocol.registers import ENERGY
 from .thzprotocol.timing import GROUP_ERROR_BACKOFF, MIN_POLL_INTERVAL
-from .thzprotocol.writeparams import WRITE_PARAMS
+from .thzprotocol.writeparams import COOLING_PARAMS, STATUS_VALUES, WRITE_PARAMS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -93,14 +101,23 @@ class EnergyRead:
         return {f"energy.{self.meter_key}": await client.read_energy(self.meter_key)}
 
 
+# Answers meaning "this unit has no such register".
+UNSUPPORTED_ERRORS = (ThzUnknownCommandError, ThzUnknownRegisterError)
+
+
 @dataclass
 class ParamRead:
-    """Read the current value of one writable parameter."""
+    """Read one single-register value: a parameter or a status value."""
 
     param_key: str
+    prefix: str = "param"
+
+    @property
+    def data_key(self) -> str:
+        return f"{self.prefix}.{self.param_key}"
 
     async def execute(self, client: ThzClient) -> dict[str, Any]:
-        return {f"param.{self.param_key}": await client.read_param(self.param_key)}
+        return {self.data_key: await client.read_param(self.param_key)}
 
 
 def _program_data(slot_key: str, start, end) -> dict[str, Any]:
@@ -165,6 +182,10 @@ def build_groups(options: dict[str, Any]) -> list[PollGroup]:
         status_blocks.append("sHC2")
     if options.get(OPT_ENABLE_SOLAR, False):
         status_blocks.append("sSol")
+    with_cooling = cooling_enabled(options)
+    param_keys = [
+        key for key in WRITE_PARAMS if with_cooling or key not in COOLING_PARAMS
+    ]
 
     def interval(option_key: str, default: int) -> int:
         return max(int(options.get(option_key, default)), MIN_POLL_INTERVAL)
@@ -173,12 +194,13 @@ def build_groups(options: dict[str, Any]) -> list[PollGroup]:
         PollGroup(
             key="status",
             interval=interval(OPT_INTERVAL_STATUS, DEFAULT_INTERVAL_STATUS),
-            reads=tuple(BlockRead(key) for key in status_blocks),
+            reads=tuple(BlockRead(key) for key in status_blocks)
+            + tuple(ParamRead(key, prefix="value") for key in STATUS_VALUES),
         ),
         PollGroup(
             key="params",
             interval=interval(OPT_INTERVAL_PARAMS, DEFAULT_INTERVAL_PARAMS),
-            reads=tuple(ParamRead(key) for key in WRITE_PARAMS)
+            reads=tuple(ParamRead(key) for key in param_keys)
             + tuple(ProgramRead(key) for key in PROGRAM_SLOTS),
         ),
         PollGroup(
@@ -230,6 +252,8 @@ class ThzCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Last enabled window per slot ("HH:MM" strings), for turn_on restore.
         self._last_windows: dict[str, tuple[str, str]] = {}
         self._clock_lock = asyncio.Lock()
+        # Data keys of single registers the unit answered "unknown" for.
+        self.unsupported: set[str] = set()
 
     async def _async_setup(self) -> None:
         try:
@@ -250,7 +274,7 @@ class ThzCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 continue
             try:
                 for read in group.reads:
-                    data.update(await read.execute(self.client))
+                    await self._execute_read(read, data)
             except ThzNotConnectedError:
                 # Reconnect backoff active — skip the whole tick quietly.
                 break
@@ -294,6 +318,25 @@ class ThzCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             data.update(_program_data(slot_key, start, end))
         self._remember_windows(data)
         return data
+
+    async def _execute_read(self, read: Any, data: dict[str, Any]) -> None:
+        """Run one read into ``data``; retire single registers the unit lacks."""
+        if not isinstance(read, ParamRead):
+            data.update(await read.execute(self.client))
+            return
+        if read.data_key in self.unsupported:
+            return
+        try:
+            data.update(await read.execute(self.client))
+        except UNSUPPORTED_ERRORS as err:
+            self.unsupported.add(read.data_key)
+            data.pop(read.data_key, None)
+            _LOGGER.info(
+                "%s is not supported by this unit (firmware %s): %s; no longer polled",
+                read.data_key,
+                self.firmware,
+                err,
+            )
 
     async def async_shutdown(self) -> None:
         for cancel in self._prog_flush_cancel.values():
