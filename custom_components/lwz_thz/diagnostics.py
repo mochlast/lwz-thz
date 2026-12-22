@@ -37,5 +37,6 @@ async def async_get_config_entry_diagnostics(
             }
             for group in coordinator._groups
         ],
+        "unsupported_registers": sorted(coordinator.unsupported),
         "data": coordinator.data,
     }

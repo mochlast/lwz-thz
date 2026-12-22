@@ -28,6 +28,23 @@ reconnect handling and per-group poll intervals.
   range applies
 - **Passive cooling** (p75) as a select: off, exhaust air, supply air,
   bypass module, summer cassette
+- **Summer mode room setpoints** HC1 (day and night), **relative heating
+  and compressor power** and the **compressor target speed**, unlimited
+  and limited (Hz)
+- **Fan stage airflows** p37–p42 as read-only diagnostic sensors, DHW eco
+  mode (p89), and as control parameters p31 (max. booster stages heating)
+  and p32 (DHW hysteresis)
+- **Setup values** as read-only diagnostic sensors, disabled by default
+  and read hourly: standby setpoints (p03, p06), DHW booster and
+  pasteurisation (p33–p36), circulation pump cycles (p54–p58), sensor
+  corrections (p76, p86), outside temperature filter (p77), dual mode
+  point (p78), heating booster delay (p79), defrost and filter (p85),
+  max. flow temperatures, frost protection, pump rates, party fan stage,
+  stove/fireplace mode, humidity limits, output increase/reduction
+- **Active cooling HC1** (option *Active cooling*, on by default for
+  LWZ/THZ 504): cooling on/off, cooling setpoint and the flow and room
+  temperature hystereses, and the cooling energy meter (`0A0648`/`0A0649`,
+  dropped if the firmware does not know it)
 - **Solar** (option *Solar system installed*): collector, solar DHW and solar
   flow temperature, solar pump, *Solar enabled* (p80) and the solar DHW
   setpoint (p83)
@@ -37,7 +54,9 @@ reconnect handling and per-group poll intervals.
   off, hour e.g. when summer time was not switched, date across midnight) —
   there is no automatic sync, call the button from an automation if wanted
 - **climate** entity (heating circuit thermostat) and **water_heater** entity
-- **12 energy/heat meters**, energy-dashboard ready
+- **12 energy/heat meters** (13 with active cooling), energy-dashboard ready
+- **Heating circuit actual temperature** (HC1, HC2 with the option): the
+  value the controller compares with the flow target temperature
 - **Configurable poll intervals** per register group (status / parameters /
   history / energy / clock) — the serial interface is served strictly one telegram
   at a time, mirroring the field-proven FHEM timing
@@ -75,9 +94,30 @@ per version.
 |---|---|---|---|
 | Stiebel Eltron LWZ 304 Trend | 5.09 | Tested (maintainer's unit) | Reference for all features |
 | Tecalor THZ 5.5 eco | 7.02 | Tested by a user ([#3](https://github.com/mochlast/lwz-thz/issues/3)) | Compressor state from the display bit; Pel sent in W, converted to kW. *Evaporator ice monitor* and *EVU release* are not reliable yet |
+| Tecalor THZ 504 | 7.59 | Tested by a user ([#10](https://github.com/mochlast/lwz-thz/issues/10)) | Compressor state from the display bit and Pel in W, as on 7.02. Summer mode setpoints, relative heating power and the cooling parameters confirmed against FHEM. The status block leaves the dew point at 0; *Dew point HC1* reads it from register `0B0264` instead (FHEM 5.39 table, confirmed). Cooling energy meter and heating circuit actual temperature confirmed against FHEM and the display |
 | Tecalor THZ 403 SOL | 4.39 | Tested by a user ([#5](https://github.com/mochlast/lwz-thz/issues/5)) | Solar values confirmed. Passive cooling (p75) offers only off / exhaust air / supply air; the option names are not confirmed on 4.x yet |
 | Other LWZ/THZ 30x/40x | 4.x, 5.x | Expected to work, not tested | |
 | LWZ/THZ with firmware 2.x | 2.06, 2.14 | Not supported | Different register layout |
+
+The *electrical power* (Pel) is what the controller reports for the
+compressor. Fans, pumps, controller and the electric booster are not in
+it, so an energy meter in the supply line reads more (on the THZ 504 in
+#10 about 0.3–0.5 kW Pel while heating).
+
+A temperature sensor that is not connected (the unit sends −60 °C, its
+display shows `----`) shows as *unknown*.
+
+Not every unit knows every register. When a parameter or status value is
+answered with "unknown command" or "unknown register", the integration stops
+polling it and creates no entity for it; everything else keeps working. The
+diagnostics download lists these registers under `unsupported_registers`.
+
+The integration remembers which registers it has checked, per firmware.
+The first start after setup reads every register (about a minute on the
+serial line). Later starts read only the status values and fetch the rest
+in the background, so Home Assistant's startup does not wait for the heat
+pump. A firmware update, or a new register in a release or option, triggers
+one full read again.
 
 ### Your unit is not in the list?
 
@@ -119,7 +159,7 @@ Tecalor THZ* → pick serial port (or ser2net host) — the connection is
 verified by reading the firmware version. The last step asks which unit this
 is: the service interface reports a firmware version but no model, so the
 name shown in the device registry cannot be detected. Model, poll intervals
-and HC2/solar support are all changeable later via the integration's
+and HC2/solar/cooling support are all changeable later via the integration's
 *Configure* dialog.
 
 ### Write ranges

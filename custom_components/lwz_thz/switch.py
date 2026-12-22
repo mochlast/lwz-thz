@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .coordinator import ThzConfigEntry, ThzCoordinator
 from .descriptions import SWITCHES, ThzSwitchDescription
 from .entity import ThzEntity
-from .sensor import _enabled_features
+from .sensor import _enabled_features, _wanted
 from .thzprotocol.programs import PROGRAM_SLOTS
 from .time import DEFAULT_END, DEFAULT_START, parse_program_time
 
@@ -31,7 +31,7 @@ async def async_setup_entry(
     async_add_entities(
         ThzParamSwitch(entry.runtime_data, description)
         for description in SWITCHES
-        if description.feature is None or description.feature in features
+        if _wanted(entry, description, features)
     )
 
 

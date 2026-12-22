@@ -8,6 +8,9 @@ from thzprotocol.errors import ThzValueRejectedError, ThzWriteVerifyError
 from thzprotocol.writeparams import (
     ALL_PARAMS,
     CLOCK_PARAMS,
+    COOLING_PARAMS,
+    SETTING_VALUES,
+    STATUS_VALUES,
     WRITE_PARAMS,
     decode_value,
     encode_value,
@@ -93,7 +96,9 @@ class TestEncodeValue:
         # The clock is read as one sTimedate block; the registers are
         # write-only for the sync and must not join the params poll group.
         assert not set(CLOCK_PARAMS) & set(WRITE_PARAMS)
-        assert ALL_PARAMS == WRITE_PARAMS | CLOCK_PARAMS
+        assert ALL_PARAMS == (
+            WRITE_PARAMS | CLOCK_PARAMS | STATUS_VALUES | SETTING_VALUES
+        )
 
 
 # Control parameters: FHEM %sets439539common name, register, the value
@@ -212,6 +217,140 @@ class TestPassiveCoolingSolar:
             "0003",
             "0004",
         ]
+
+
+# Issue #10: real GET answers from a THZ 504 (firmware 7.59), taken from
+# the FHEM log "Parse message: ..." lines (checksum, echo, value). The
+# decoded value is what FHEM printed for the same answer.
+ISSUE10_PAYLOADS = [
+    ("p01_room_temp_day_summer", "p01RoomTempDayHC1SummerMode", "4C0B056900D2", 21.0),
+    (
+        "p02_room_temp_night_summer",
+        "p02RoomTempNightHC1SummerMode",
+        "A90B056B012C",
+        30.0,
+    ),
+    ("p99_cooling_hc1_switch", "p99CoolingHC1Switch", "950B02870000", 0),
+    ("p99_cooling_hc1_set_temp", "p99CoolingHC1SetTemp", "510B058200BE", 19.0),
+    (
+        "p99_cooling_hc1_hyst_flow_temp",
+        "p99CoolingHC1HysterFlowTemp",
+        "B20B0583001E",
+        3.0,
+    ),
+    (
+        "p99_cooling_hc1_hyst_room_temp",
+        "p99CoolingHC1HysterRoomTemp",
+        "A40B0584000F",
+        1.5,
+    ),
+    ("heating_rel_power", "sHeatingRelPower", "D00A069A0025", 37),
+    # Phase 2. On the wire the 0010 of sComprRelPower arrived DLE-escaped
+    # (00 10 10); this is the unescaped payload FHEM parsed.
+    ("compressor_rel_power", "sComprRelPower", "BC0A069B0010", 16),
+    ("p31_max_booster_stages_hc", "p31MaxBoosterStgHtg", "B00A059F0001", 1),
+    ("p32_hyst_dhw", "p32HystDHW", "6A0A0140001E", 3.0),
+    ("p89_dhw_eco", "p89DHWeco", "9D0A058D0000", 0),
+    ("p37_airflow_inlet_stage1", "p37Fanstage1AirflowInlet", "FE0A05760078", 120),
+    ("p38_airflow_inlet_stage2", "p38Fanstage2AirflowInlet", "180A05770091", 145),
+    ("p39_airflow_inlet_stage3", "p39Fanstage3AirflowInlet", "7F0A057800F7", 247),
+    ("p40_airflow_outlet_stage1", "p40Fanstage1AirflowOutlet", "0D0A05790084", 132),
+    ("p41_airflow_outlet_stage2", "p41Fanstage2AirflowOutlet", "230A057A0099", 153),
+    ("p42_airflow_outlet_stage3", "p42Fanstage3AirflowOutlet", "900A057B0104", 260),
+    # Phase 3: read-only setup values, FHEM's parsed value as reference.
+    ("p03_room_temp_standby_hc1", "p03RoomTempStandbyHC1", "AE0B013D0064", 10.0),
+    (
+        "p03_room_temp_standby_hc1_summer",
+        "p03RoomTempStandbyHC1SummerMode",
+        "A80B056A012C",
+        30.0,
+    ),
+    ("p06_dhw_temp_standby", "p06DHWsetStandbyTemp", "F50A05810064", 10.0),
+    ("p33_booster_timeout_dhw", "p33BoosterTimeoutDHW", "4C0A058800B4", 180),
+    ("p34_booster_dhw_temp", "p34BoosterDHWTempAct", "340A0589FF9C", -10.0),
+    ("p35_pasteurisation_interval", "p35PasteurisationInterval", "B40A0586001E", 30),
+    ("p35_pasteurisation_temp", "p35PasteurisationTemp", "280A05870190", 40.0),
+    ("p36_dhw_max_time", "p36DHWMaxTime", "920A01800006", 6),
+    ("p54_min_pump_cycles", "p54MinPumpCycles", "C90A05B80001", 1),
+    ("p55_max_pump_cycles", "p55MaxPumpCycles", "F70A05B70030", 48),
+    ("p56_out_temp_max_pump_cycles", "p56OutTempMaxPumpCycles", "C90A05B90000", 0.0),
+    ("p57_out_temp_min_pump_cycles", "p57OutTempMinPumpCycles", "600A05BA0096", 15.0),
+    (
+        "p58_pump_start_suppress_temp",
+        "p58SuppressTempCaptPumpStart",
+        "7C0A0611005A",
+        90,
+    ),
+    ("p76_room_sensor_correction", "p76RoomThermCorrection", "150A01090000", 0.0),
+    ("p77_out_temp_filter_time", "p77OutThermFilterTime", "1E0A010C0600", 6),
+    ("p78_dual_mode_point", "p78DualModePoint", "530A01ACFF9C", -10.0),
+    ("p79_booster_timeout_hc", "p79BoosterTimeoutHC", "C40A05A00014", 20),
+    ("p85_defrost_start_threshold", "p85DefrStartThreshold", "A20A057E0014", 20),
+    ("p85_filter_speed", "p85FilterSpeed", "A30A057F0014", 20),
+    ("p85_max_defrost_duration", "p85MaxDefrostDur", "C90A057D003C", 60),
+    ("p86_out_temp_correction", "p86OutTempCorrection", "B30A05A30000", 0.0),
+    ("p99_dhw_max_flow_temp", "p99DHWmaxFlowTemp", "8C0A058C02EE", 75.0),
+    ("p99_fan_stage_party", "p99FanStageParty", "830A05700003", 3),
+    ("p99_frost_protection_boost", "p99FrostProtectionBoost", "590A05B30096", 15.0),
+    ("p99_frost_protection_cancel", "p99FrostProtectionCancel", "280A05B40064", 10.0),
+    ("p99_hc1_max_flow_temp", "p99HC1maxFlowTemp", "C30A00270190", 40.0),
+    ("p99_pump_rate_dhw", "p99PumpRateDHW", "FC0A02CC0320", 80.0),
+    ("p99_pump_rate_hc", "p99PumpRateHC", "FB0A02CB0320", 80.0),
+    ("oven_fireplace_mode", "pOvenFireplace", "8C0A057C0000", 0),
+    ("hum_protection", "sHumProtection", "E50A09D10000", 0),
+    ("set_humidity_min", "sSetHumidityMin", "180A09D20032", 50),
+    ("set_humidity_max", "sSetHumidityMax", "230A09D3003C", 60),
+    ("output_increase", "sOutputIncrease", "B60A06A50000", 0),
+    ("output_reduction", "sOutputReduction", "B50A06A40000", 0),
+]
+
+
+class TestIssue10Thz504:
+    @pytest.mark.parametrize(("key", "fhem", "payload", "value"), ISSUE10_PAYLOADS)
+    def test_real_answer_checksum(self, key, fhem, payload, value) -> None:
+        raw = bytes.fromhex(payload)
+        assert raw[0] == framing.checksum(framing.HEADER_GET, raw[1:]), fhem
+
+    @pytest.mark.parametrize(("key", "fhem", "payload", "value"), ISSUE10_PAYLOADS)
+    def test_register_and_decoding(self, key, fhem, payload, value) -> None:
+        param = ALL_PARAMS[key]
+        assert payload[2:8] == param.command, fhem
+        assert decode_value(param, bytes.fromhex(payload)) == value
+
+    @pytest.mark.parametrize(
+        ("key", "low", "high", "below", "above"),
+        [  # FHEM argMin/argMax
+            ("p01_room_temp_day_summer", 12, 32, 11.9, 32.1),
+            ("p02_room_temp_night_summer", 12, 32, 11.9, 32.1),
+            ("p99_cooling_hc1_switch", 0, 1, -1, 2),
+            ("p99_cooling_hc1_set_temp", 12, 27, 11.9, 27.1),
+            ("p99_cooling_hc1_hyst_flow_temp", 0.5, 5, 0.4, 5.1),
+            ("p99_cooling_hc1_hyst_room_temp", 0.5, 3, 0.4, 3.1),
+            ("p31_max_booster_stages_hc", 0, 3, -1, 4),
+            ("p32_hyst_dhw", 2, 10, 1.9, 10.1),  # FHEM pDHW, narrower
+            ("p89_dhw_eco", 0, 1, -1, 2),
+        ],
+    )
+    def test_ranges(self, key, low, high, below, above) -> None:
+        param = WRITE_PARAMS[key]
+        encode_value(param, low)
+        encode_value(param, high)
+        with pytest.raises(ValueError):
+            encode_value(param, below)
+        with pytest.raises(ValueError):
+            encode_value(param, above)
+
+    def test_cooling_params_are_writable_params(self) -> None:
+        assert set(WRITE_PARAMS) >= COOLING_PARAMS
+
+    def test_status_values_are_read_only_and_not_params(self) -> None:
+        read_only = STATUS_VALUES | SETTING_VALUES
+        assert not set(read_only) & set(WRITE_PARAMS)
+        assert not set(STATUS_VALUES) & set(SETTING_VALUES)
+        for param in read_only.values():
+            assert not param.writable
+            with pytest.raises(ValueError, match="read-only"):
+                encode_value(param, 0)
 
 
 class TestDecodeValue:
@@ -365,3 +504,28 @@ class TestWriteParam:
         with pytest.raises(ValueError):
             await client.write_param("p07_fan_stage_day", 4)
         assert transport.writes == []
+
+    async def test_read_only_value_sends_nothing(self) -> None:
+        transport = FakeTransport()
+        client = ThzClient(lambda: transport)
+        await client.connect()
+
+        with pytest.raises(ValueError, match="read-only"):
+            await client.write_param("heating_rel_power", 40)
+        assert transport.writes == []
+
+
+class TestTemp4:
+    """FHEM 4temp: signed 4 nibbles / 2560 (p76 room sensor correction)."""
+
+    @pytest.mark.parametrize(
+        ("raw", "value"), [("0000", 0.0), ("0A00", 1.0), ("FF00", -0.1), ("CE00", -5.0)]
+    )
+    def test_decode(self, raw, value) -> None:
+        param = ALL_PARAMS["p76_room_sensor_correction"]
+        payload = bytes.fromhex("000A0109" + raw)
+        assert decode_value(param, payload) == value
+
+    def test_not_writable(self) -> None:
+        with pytest.raises(ValueError, match="read-only"):
+            encode_value(ALL_PARAMS["p76_room_sensor_correction"], 1.0)

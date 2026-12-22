@@ -17,6 +17,13 @@ FRAME_TIMEOUT = 2.0
 # 0.1s after every failed handshake step).
 ERROR_SETTLE = 0.1
 
+# A read (GET) that timed out or failed its checksum is sent once more
+# before the error reaches the caller. The line occasionally drops one
+# answer (three times in two days on a LWZ 304 Trend, 5.09); without the
+# retry one lost byte fails the whole poll group for 200 s. Writes are
+# never repeated.
+GET_ATTEMPTS = 2
+
 # Wait between a confirmed write and the verification read-back (FHEM: 0.25s).
 SET_READBACK_DELAY = 0.25
 

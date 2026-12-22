@@ -18,7 +18,7 @@ import logging
 import sys
 
 from .client import ThzClient
-from .errors import ThzError
+from .errors import ThzError, ThzProtocolError
 from .registers import BLOCKS, ENERGY
 from .transport import SerialTransport, TcpTransport, Transport
 from .writeparams import ALL_PARAMS
@@ -147,10 +147,14 @@ async def _cmd_energy(client: ThzClient, args: argparse.Namespace) -> int:
 async def _cmd_params(client: ThzClient, args: argparse.Namespace) -> int:
     result: dict[str, object] = {}
     for key, param in ALL_PARAMS.items():
-        value = await client.read_param(key)
+        # One register the unit does not know must not hide the others.
+        try:
+            value: object = await client.read_param(key)
+        except ThzProtocolError as err:
+            value = f"error: {err.__class__.__name__}: {err}"
         result[key] = value
         if not args.json:
-            print(f"  {key:28s} {value}  (cmd {param.command}, {param.type})")
+            print(f"  {key:30s} {value}  (cmd {param.command}, {param.type})")
     if args.json:
         print(json.dumps(result, indent=2))
     return 0

@@ -124,6 +124,9 @@
       "hc1_heat_set_temp": {
         "name": "Flow target temperature"
       },
+      "hc1_heat_temp": {
+        "name": "Heating circuit actual temperature"
+      },
       "hc1_room_set_temp": {
         "name": "Room target temperature"
       },
@@ -221,6 +224,9 @@
       "hc2_heat_set_temp": {
         "name": "Flow target temperature HC2"
       },
+      "hc2_heat_temp": {
+        "name": "Heating circuit actual temperature HC2"
+      },
       "hc2_op_mode": {
         "name": "Heating circuit 2 mode",
         "state": {
@@ -274,6 +280,144 @@
       },
       "energy_boost_hc_total": {
         "name": "Booster heating total"
+      },
+      "energy_cool_hc_total": {
+        "name": "Cooling energy total"
+      },
+      "heating_rel_power": {
+        "name": "Relative heating power"
+      },
+      "compressor_rel_power": {
+        "name": "Relative compressor power"
+      },
+      "compressor_speed_069c": {
+        "name": "Compressor target speed, unlimited"
+      },
+      "compressor_speed_069d": {
+        "name": "Compressor target speed, limited"
+      },
+      "p37_airflow_inlet_stage1": {
+        "name": "Supply airflow fan stage 1 (p37)"
+      },
+      "p38_airflow_inlet_stage2": {
+        "name": "Supply airflow fan stage 2 (p38)"
+      },
+      "p39_airflow_inlet_stage3": {
+        "name": "Supply airflow fan stage 3 (p39)"
+      },
+      "p40_airflow_outlet_stage1": {
+        "name": "Extract airflow fan stage 1 (p40)"
+      },
+      "p41_airflow_outlet_stage2": {
+        "name": "Extract airflow fan stage 2 (p41)"
+      },
+      "p42_airflow_outlet_stage3": {
+        "name": "Extract airflow fan stage 3 (p42)"
+      },
+      "p03_room_temp_standby_hc1": {
+        "name": "Room setpoint standby HC1 (p03)"
+      },
+      "p03_room_temp_standby_hc1_summer": {
+        "name": "Room setpoint standby HC1, summer (p03)"
+      },
+      "p06_dhw_temp_standby": {
+        "name": "DHW setpoint standby (p06)"
+      },
+      "p33_booster_timeout_dhw": {
+        "name": "DHW booster delay (p33)"
+      },
+      "p34_booster_dhw_temp": {
+        "name": "DHW booster outside temperature (p34)"
+      },
+      "p35_pasteurisation_interval": {
+        "name": "Pasteurisation interval (p35)"
+      },
+      "p35_pasteurisation_temp": {
+        "name": "Pasteurisation temperature (p35)"
+      },
+      "p36_dhw_max_time": {
+        "name": "DHW maximum duration (p36)"
+      },
+      "p54_min_pump_cycles": {
+        "name": "Minimum pump cycles (p54)"
+      },
+      "p55_max_pump_cycles": {
+        "name": "Maximum pump cycles (p55)"
+      },
+      "p56_out_temp_max_pump_cycles": {
+        "name": "Outside temperature for max. pump cycles (p56)"
+      },
+      "p57_out_temp_min_pump_cycles": {
+        "name": "Outside temperature for min. pump cycles (p57)"
+      },
+      "p58_pump_start_suppress_temp": {
+        "name": "Pump start suppression (p58)"
+      },
+      "p76_room_sensor_correction": {
+        "name": "Room sensor correction (p76)"
+      },
+      "p77_out_temp_filter_time": {
+        "name": "Outside temperature filter time (p77)"
+      },
+      "p78_dual_mode_point": {
+        "name": "Dual mode point (p78)"
+      },
+      "p79_booster_timeout_hc": {
+        "name": "Heating booster delay (p79)"
+      },
+      "p85_defrost_start_threshold": {
+        "name": "Defrost start threshold (p85)"
+      },
+      "p85_filter_speed": {
+        "name": "Filter fan speed increase (p85)"
+      },
+      "p85_max_defrost_duration": {
+        "name": "Maximum defrost duration (p85)"
+      },
+      "p86_out_temp_correction": {
+        "name": "Outside sensor correction (p86)"
+      },
+      "p99_dhw_max_flow_temp": {
+        "name": "DHW maximum flow temperature"
+      },
+      "p99_fan_stage_party": {
+        "name": "Fan stage party"
+      },
+      "p99_frost_protection_boost": {
+        "name": "Booster freeze protection"
+      },
+      "p99_frost_protection_cancel": {
+        "name": "Defrost abort"
+      },
+      "p99_hc1_max_flow_temp": {
+        "name": "HC1 maximum flow temperature"
+      },
+      "p99_pump_rate_dhw": {
+        "name": "Pump rate DHW"
+      },
+      "p99_pump_rate_hc": {
+        "name": "Pump rate heating"
+      },
+      "oven_fireplace_mode": {
+        "name": "Stove/fireplace mode"
+      },
+      "hum_protection": {
+        "name": "Humidity protection"
+      },
+      "set_humidity_min": {
+        "name": "Humidity setpoint minimum"
+      },
+      "set_humidity_max": {
+        "name": "Humidity setpoint maximum"
+      },
+      "output_increase": {
+        "name": "Output increase"
+      },
+      "output_reduction": {
+        "name": "Output reduction"
+      },
+      "dew_point_hc1": {
+        "name": "Dew point HC1"
       }
     },
     "binary_sensor": {
@@ -445,6 +589,27 @@
       },
       "p83_dhw_temp_solar": {
         "name": "DHW setpoint solar (p83)"
+      },
+      "p01_room_temp_day_summer": {
+        "name": "Room setpoint day, summer mode"
+      },
+      "p02_room_temp_night_summer": {
+        "name": "Room setpoint night, summer mode"
+      },
+      "p99_cooling_hc1_set_temp": {
+        "name": "Cooling setpoint HC1"
+      },
+      "p99_cooling_hc1_hyst_flow_temp": {
+        "name": "Cooling hysteresis flow temperature HC1"
+      },
+      "p99_cooling_hc1_hyst_room_temp": {
+        "name": "Cooling hysteresis room temperature HC1"
+      },
+      "p31_max_booster_stages_hc": {
+        "name": "Max. booster stages heating (p31)"
+      },
+      "p32_hyst_dhw": {
+        "name": "DHW hysteresis (p32)"
       }
     },
     "select": {
@@ -598,6 +763,12 @@
       },
       "p80_enable_solar": {
         "name": "Solar enabled (p80)"
+      },
+      "p99_cooling_hc1_switch": {
+        "name": "Cooling HC1"
+      },
+      "p89_dhw_eco": {
+        "name": "DHW eco mode (p89)"
       }
     }
   },
@@ -610,11 +781,12 @@
           "model": "Heat pump model",
           "interval_status": "Status interval (temperatures, states)",
           "interval_params": "Parameter interval (setpoints, fan stages)",
-          "interval_history": "History interval (operating hours, faults)",
+          "interval_history": "History interval (operating hours, faults, settings)",
           "interval_energy": "Energy meter interval",
           "interval_clock": "Device clock interval",
           "enable_hc2": "Heating circuit 2 installed",
-          "enable_solar": "Solar system installed"
+          "enable_solar": "Solar system installed",
+          "enable_cooling": "Active cooling (heating circuit 1)"
         }
       }
     }

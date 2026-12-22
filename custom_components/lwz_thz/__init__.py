@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 
 from .const import (
     CONF_BAUDRATE,
@@ -16,8 +17,9 @@ from .const import (
     CONNECTION_TCP,
     DEFAULT_BAUDRATE,
     DEFAULT_TCP_PORT,
+    DOMAIN,
 )
-from .coordinator import ThzConfigEntry, ThzCoordinator
+from .coordinator import PROBE_STORAGE_VERSION, ThzConfigEntry, ThzCoordinator
 from .thzprotocol import SerialTransport, TcpTransport, ThzClient, Transport
 
 PLATFORMS = [
@@ -52,7 +54,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ThzConfigEntry) -> bool:
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    if coordinator.initial_poll_deferred:
+        # Quick start: setup read only the status group. Read the rest now,
+        # without holding up Home Assistant's startup.
+        entry.async_create_background_task(
+            hass, coordinator.async_refresh(), f"{DOMAIN} initial poll"
+        )
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ThzConfigEntry) -> None:
+    """Delete the stored probe results with the entry."""
+    await Store(
+        hass, PROBE_STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
+    ).async_remove()
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: ThzConfigEntry) -> None:

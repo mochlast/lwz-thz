@@ -19,14 +19,14 @@ REAL_SGLOBAL_PAYLOAD = bytes.fromhex(
 # Values shown by the CLI for the sGlobal telegram above (cross-checked
 # against the FHEM readings of the same installation).
 REAL_SGLOBAL_EXPECTED = {
-    "collector_temp": -60.0,  # sensor not connected marker (0xFDA8)
+    "collector_temp": None,  # 0xFDA8 = -60.0: sensor not connected
     "outside_temp": 25.9,
     "flow_temp": 30.4,
     "return_temp": 30.8,
     "hot_gas_temp": 31.7,
     "dhw_temp": 43.6,
-    "flow_temp_hc2": -60.0,
-    "inside_temp": -60.0,
+    "flow_temp_hc2": None,
+    "inside_temp": None,
     "evaporator_temp": 30.7,
     "condenser_temp": 31.7,
     "dhw_pump": False,

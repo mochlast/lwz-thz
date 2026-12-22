@@ -10,7 +10,11 @@ from custom_components.lwz_thz.descriptions import (
 )
 from custom_components.lwz_thz.thzprotocol.mappings import OP_MODE_REVERSE
 from custom_components.lwz_thz.thzprotocol.registers import BLOCKS, ENERGY
-from custom_components.lwz_thz.thzprotocol.writeparams import WRITE_PARAMS
+from custom_components.lwz_thz.thzprotocol.writeparams import (
+    SETTING_VALUES,
+    STATUS_VALUES,
+    WRITE_PARAMS,
+)
 
 
 def _registry_keys() -> set[str]:
@@ -21,6 +25,7 @@ def _registry_keys() -> set[str]:
     }
     keys.update(f"energy.{meter}" for meter in ENERGY)
     keys.update((CLOCK_DEVICE_TIME, CLOCK_OFFSET))
+    keys.update(f"value.{key}" for key in STATUS_VALUES | SETTING_VALUES)
     return keys
 
 
@@ -126,6 +131,8 @@ def test_control_params_disabled_by_default() -> None:
         "p30_integral_component",
         "p49_summer_mode_temp",
         "p50_summer_mode_hysteresis",
+        "p31_max_booster_stages_hc",
+        "p32_hyst_dhw",
     )
     by_key = {d.key: d for d in NUMBERS}
     for key in control:
@@ -139,3 +146,11 @@ def test_stb_bit_is_booster_supply_not_a_fault() -> None:
     [stb] = [d for d in BINARY_SENSORS if d.key == "stb"]
     assert stb.device_class is BinarySensorDeviceClass.POWER
     assert stb.translation_key == "stb"  # keeps unique_id and entity_id stable
+
+
+def test_compressor_block_time_is_seconds() -> None:
+    """The register counts seconds on 5.09 and 7.59 (FHEM logs, issue #10)."""
+    from homeassistant.const import UnitOfTime
+
+    [block] = [d for d in SENSORS if d.key == "comp_block_time"]
+    assert block.native_unit_of_measurement == UnitOfTime.SECONDS

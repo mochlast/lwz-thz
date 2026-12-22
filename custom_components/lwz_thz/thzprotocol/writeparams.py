@@ -24,6 +24,9 @@ class WriteType(StrEnum):
     CLEAN1 = "1clean"  # integer, 4 nibbles
     CLEAN0 = "0clean"  # integer, 2 nibbles
     OPMODE2 = "2opmode"  # named operating mode, 2 nibbles
+    TEMP4 = (
+        "4temp"  # signed, 4 nibbles / 2560 (tenths of K in the high byte); read only
+    )
 
 
 _VALUE_NIBBLES = {
@@ -32,6 +35,7 @@ _VALUE_NIBBLES = {
     WriteType.CLEAN1: 4,
     WriteType.CLEAN0: 2,
     WriteType.OPMODE2: 2,
+    WriteType.TEMP4: 4,
 }
 
 
@@ -45,10 +49,15 @@ class WriteParamDef:
     min: float = 0
     max: float = 0
     step: float = 1
+    # Read-only values (FHEM getsonly) share the register layout but are
+    # never written.
+    writable: bool = True
 
 
 def encode_value(param: WriteParamDef, value: float | str) -> str:
     """Validate and encode a value into the hex field of a SET frame."""
+    if not param.writable:
+        raise ValueError(f"{param.key}: read-only register")
     if param.type is WriteType.OPMODE2:
         if not isinstance(value, str) or value not in OP_MODE_REVERSE:
             raise ValueError(
@@ -68,6 +77,8 @@ def encode_value(param: WriteParamDef, value: float | str) -> str:
         return f"{round(number * 100) & 0xFFFF:04X}"
     if param.type is WriteType.CLEAN1:
         return f"{round(number) & 0xFFFF:04X}"
+    if param.type is WriteType.TEMP4:
+        raise ValueError(f"{param.key}: 4temp registers are read only here")
     return f"{round(number) & 0xFF:02X}"  # CLEAN0
 
 
@@ -82,6 +93,8 @@ def decode_value(param: WriteParamDef, payload: bytes) -> float | int | str:
         return hex2int(raw) / 10
     if param.type is WriteType.GRADIENT6:
         return int(raw, 16) / 100
+    if param.type is WriteType.TEMP4:
+        return round(hex2int(raw) / 2560, 2)
     if param.type is WriteType.CLEAN1:
         return hex2int(raw)
     return int(raw, 16)  # CLEAN0
@@ -175,6 +188,143 @@ WRITE_PARAMS: dict[str, WriteParamDef] = {
         # Solar (issue #5). Both answer on units without a solar circuit too.
         WriteParamDef("p80_enable_solar", "0A03C1", WriteType.CLEAN1, 0, 1),
         WriteParamDef("p83_dhw_temp_solar", "0A05BE", WriteType.TEMP5, 10, 75, 0.1),
+        # Room setpoints HC1 while the unit is in summer mode (issue #10).
+        # FHEM %sets439539common, range 12..32 °C. Confirmed on a THZ 504
+        # (7.59): 0B0569 -> 00D2 = 21.0 °C, 0B056B -> 012C = 30.0 °C.
+        WriteParamDef(
+            "p01_room_temp_day_summer", "0B0569", WriteType.TEMP5, 12, 32, 0.1
+        ),
+        WriteParamDef(
+            "p02_room_temp_night_summer", "0B056B", WriteType.TEMP5, 12, 32, 0.1
+        ),
+        # Active cooling HC1 (FHEM %sets539only, issue #10). Only units that
+        # can cool (THZ/LWZ 504 ...) use them; polled behind the cooling
+        # option. Ranges are FHEM's. Read on a THZ 504 (7.59): switch 0,
+        # setpoint 19.0 °C, flow hysteresis 3.0 K, room hysteresis 1.5 K.
+        WriteParamDef("p99_cooling_hc1_switch", "0B0287", WriteType.CLEAN1, 0, 1),
+        WriteParamDef(
+            "p99_cooling_hc1_set_temp", "0B0582", WriteType.TEMP5, 12, 27, 0.1
+        ),
+        WriteParamDef(
+            "p99_cooling_hc1_hyst_flow_temp", "0B0583", WriteType.TEMP5, 0.5, 5, 0.1
+        ),
+        WriteParamDef(
+            "p99_cooling_hc1_hyst_room_temp", "0B0584", WriteType.TEMP5, 0.5, 3, 0.1
+        ),
+        # Issue #10, phase 2. p31: booster stages heating may use, FHEM 0..3
+        # (THZ 504: 1). p32: DHW hysteresis; FHEM set table 0..10 K, its
+        # pDHW block 2..10 K - the narrower wins (THZ 504: 3.0 K).
+        WriteParamDef("p31_max_booster_stages_hc", "0A059F", WriteType.CLEAN1, 0, 3),
+        WriteParamDef("p32_hyst_dhw", "0A0140", WriteType.TEMP5, 2, 10, 0.1),
+        # DHW eco mode, 0/1 (THZ 504: 0).
+        WriteParamDef("p89_dhw_eco", "0A058D", WriteType.CLEAN1, 0, 1),
+    )
+}
+
+# Writable parameters that belong to the active cooling option.
+COOLING_PARAMS: frozenset[str] = frozenset(
+    {
+        "p99_cooling_hc1_switch",
+        "p99_cooling_hc1_set_temp",
+        "p99_cooling_hc1_hyst_flow_temp",
+        "p99_cooling_hc1_hyst_room_temp",
+    }
+)
+
+# Read-only single-register values (FHEM %getsonly539), polled with the
+# status blocks. FHEM types them 1clean, unit %.
+STATUS_VALUES: dict[str, WriteParamDef] = {
+    param.key: param
+    for param in (
+        # THZ 504 (7.59): 0A069A -> 0025 = 37 %.
+        WriteParamDef("heating_rel_power", "0A069A", WriteType.CLEAN1, writable=False),
+        # FHEM sComprRelPower. THZ 504: 0A069B -> 0010 = 16 %.
+        WriteParamDef(
+            "compressor_rel_power", "0A069B", WriteType.CLEAN1, writable=False
+        ),
+        # Compressor speed in Hz. FHEM calls 069C "sComprRotUnlimit" and 069D
+        # "sComprRotLimit"; a THZ 504 user's charts suggest the names are
+        # swapped (069D at times above 069C, 069C jumps to 50 Hz at start).
+        # The keys stay neutral until that is settled.
+        WriteParamDef(
+            "compressor_speed_069c", "0A069C", WriteType.CLEAN1, writable=False
+        ),
+        WriteParamDef(
+            "compressor_speed_069d", "0A069D", WriteType.CLEAN1, writable=False
+        ),
+        # FHEM sDewPointHC1 (getsonly539): the dew point the display shows
+        # as "Taupunkttemp. HK1"; on 7.x sGlobal no longer carries it.
+        WriteParamDef("dew_point_hc1", "0B0264", WriteType.TEMP5, writable=False),
+        # Issue #10, phase 3 (FHEM sOutputIncrease / sOutputReduction, %).
+        WriteParamDef("output_increase", "0A06A5", WriteType.CLEAN1, writable=False),
+        WriteParamDef("output_reduction", "0A06A4", WriteType.CLEAN1, writable=False),
+    )
+}
+
+# Read-only settings, polled hourly in their own group: setup values that
+# rarely change. Shown, not written - no range research, no EEPROM writes.
+# The fan stage airflows p37..p42 are commissioning values (set to the
+# ducts by the installer). THZ 504 (7.59): 120/145/247 m3/h supply,
+# 132/153/260 m3/h extract. The rest is FHEM's 4.39/5.39 set table
+# (issue #10, phase 3); values in the comments are the THZ 504's.
+SETTING_VALUES: dict[str, WriteParamDef] = {
+    param.key: param
+    for param in (
+        WriteParamDef(
+            "p37_airflow_inlet_stage1", "0A0576", WriteType.CLEAN1, writable=False
+        ),
+        WriteParamDef(
+            "p38_airflow_inlet_stage2", "0A0577", WriteType.CLEAN1, writable=False
+        ),
+        WriteParamDef(
+            "p39_airflow_inlet_stage3", "0A0578", WriteType.CLEAN1, writable=False
+        ),
+        WriteParamDef(
+            "p40_airflow_outlet_stage1", "0A0579", WriteType.CLEAN1, writable=False
+        ),
+        WriteParamDef(
+            "p41_airflow_outlet_stage2", "0A057A", WriteType.CLEAN1, writable=False
+        ),
+        WriteParamDef(
+            "p42_airflow_outlet_stage3", "0A057B", WriteType.CLEAN1, writable=False
+        ),
+        *(
+            WriteParamDef(key, command, write_type, writable=False)
+            for key, command, write_type in (
+                ("p03_room_temp_standby_hc1", "0B013D", WriteType.TEMP5),  # 10 °C
+                ("p03_room_temp_standby_hc1_summer", "0B056A", WriteType.TEMP5),
+                ("p06_dhw_temp_standby", "0A0581", WriteType.TEMP5),  # 10 °C
+                ("p33_booster_timeout_dhw", "0A0588", WriteType.CLEAN1),  # 180 min
+                ("p34_booster_dhw_temp", "0A0589", WriteType.TEMP5),  # -10 °C
+                ("p35_pasteurisation_interval", "0A0586", WriteType.CLEAN1),  # 30 d
+                ("p35_pasteurisation_temp", "0A0587", WriteType.TEMP5),  # 40 °C
+                ("p36_dhw_max_time", "0A0180", WriteType.CLEAN1),  # 6 h
+                ("p54_min_pump_cycles", "0A05B8", WriteType.CLEAN1),  # 1 /day
+                ("p55_max_pump_cycles", "0A05B7", WriteType.CLEAN1),  # 48 /day
+                ("p56_out_temp_max_pump_cycles", "0A05B9", WriteType.TEMP5),
+                ("p57_out_temp_min_pump_cycles", "0A05BA", WriteType.TEMP5),
+                ("p58_pump_start_suppress_temp", "0A0611", WriteType.CLEAN1),  # 90 s
+                ("p76_room_sensor_correction", "0A0109", WriteType.TEMP4),  # 0 K
+                ("p77_out_temp_filter_time", "0A010C", WriteType.CLEAN0),  # 6 h
+                ("p78_dual_mode_point", "0A01AC", WriteType.TEMP5),  # -10 °C
+                ("p79_booster_timeout_hc", "0A05A0", WriteType.CLEAN1),  # 20 min
+                ("p85_defrost_start_threshold", "0A057E", WriteType.CLEAN1),  # 20 %
+                ("p85_filter_speed", "0A057F", WriteType.CLEAN1),  # 20 %
+                ("p85_max_defrost_duration", "0A057D", WriteType.CLEAN1),  # 60 min
+                ("p86_out_temp_correction", "0A05A3", WriteType.TEMP5),  # 0 K
+                ("p99_dhw_max_flow_temp", "0A058C", WriteType.TEMP5),  # 75 °C
+                ("p99_fan_stage_party", "0A0570", WriteType.CLEAN1),  # 3
+                ("p99_frost_protection_boost", "0A05B3", WriteType.TEMP5),  # 15 °C
+                ("p99_frost_protection_cancel", "0A05B4", WriteType.TEMP5),  # 10 °C
+                ("p99_hc1_max_flow_temp", "0A0027", WriteType.TEMP5),  # 40 °C
+                ("p99_pump_rate_dhw", "0A02CC", WriteType.TEMP5),  # 80 % (x10)
+                ("p99_pump_rate_hc", "0A02CB", WriteType.TEMP5),  # 80 % (x10)
+                ("oven_fireplace_mode", "0A057C", WriteType.CLEAN1),  # 0..4
+                ("hum_protection", "0A09D1", WriteType.CLEAN1),  # 0
+                ("set_humidity_min", "0A09D2", WriteType.CLEAN1),  # 50 %
+                ("set_humidity_max", "0A09D3", WriteType.CLEAN1),  # 60 %
+            )
+        ),
     )
 }
 
@@ -194,5 +344,7 @@ CLOCK_PARAMS: dict[str, WriteParamDef] = {
     )
 }
 
-# Everything the client can read and write by key.
-ALL_PARAMS: dict[str, WriteParamDef] = WRITE_PARAMS | CLOCK_PARAMS
+# Everything the client can read (and, if writable, write) by key.
+ALL_PARAMS: dict[str, WriteParamDef] = (
+    WRITE_PARAMS | CLOCK_PARAMS | STATUS_VALUES | SETTING_VALUES
+)

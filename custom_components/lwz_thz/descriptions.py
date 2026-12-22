@@ -1,7 +1,8 @@
 """Entity descriptions — HA presentation only, protocol facts live in thzprotocol.
 
 Each description references a coordinator data key (``value_key``, format
-``<block>.<field>``, ``energy.<meter>`` or a derived ``clock.*`` key). A
+``<block>.<field>``, ``energy.<meter>``, ``param.<key>``, ``value.<key>`` or
+a derived ``clock.*`` key). A
 consistency test asserts that every referenced key exists.
 """
 
@@ -30,6 +31,7 @@ from homeassistant.const import (
     REVOLUTIONS_PER_MINUTE,
     EntityCategory,
     UnitOfEnergy,
+    UnitOfFrequency,
     UnitOfPower,
     UnitOfPressure,
     UnitOfTemperature,
@@ -37,7 +39,7 @@ from homeassistant.const import (
     UnitOfVolumeFlowRate,
 )
 
-from .const import FEATURE_HC2, FEATURE_SOLAR
+from .const import FEATURE_COOLING, FEATURE_HC2, FEATURE_SOLAR
 from .thzprotocol.registers import ENERGY
 from .thzprotocol.writeparams import WRITE_PARAMS
 
@@ -105,6 +107,94 @@ def _temp(
         entity_registry_enabled_default=enabled,
         feature=feature,
     )
+
+
+def _compressor_speed(key: str) -> ThzSensorDescription:
+    return ThzSensorDescription(
+        key=key,
+        translation_key=key,
+        value_key=f"value.{key}",
+        device_class=SensorDeviceClass.FREQUENCY,
+        native_unit_of_measurement=UnitOfFrequency.HERTZ,
+        state_class=SensorStateClass.MEASUREMENT,
+    )
+
+
+def _airflow_setting(key: str) -> ThzSensorDescription:
+    return ThzSensorDescription(
+        key=key,
+        translation_key=key,
+        value_key=f"value.{key}",
+        device_class=SensorDeviceClass.VOLUME_FLOW_RATE,
+        native_unit_of_measurement=UnitOfVolumeFlowRate.CUBIC_METERS_PER_HOUR,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    )
+
+
+def _setting(
+    key: str, unit: str | None = None, *, prefix: str = "value"
+) -> ThzSensorDescription:
+    """Read-only setup value: diagnostic, disabled until someone wants it."""
+    device_class = None
+    if unit == UnitOfTemperature.CELSIUS:
+        device_class = SensorDeviceClass.TEMPERATURE
+    elif unit in (
+        UnitOfTime.SECONDS,
+        UnitOfTime.MINUTES,
+        UnitOfTime.HOURS,
+        UnitOfTime.DAYS,
+    ):
+        device_class = SensorDeviceClass.DURATION
+    return ThzSensorDescription(
+        key=key,
+        translation_key=key,
+        value_key=f"{prefix}.{key}",
+        device_class=device_class,
+        native_unit_of_measurement=unit,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    )
+
+
+_C = UnitOfTemperature.CELSIUS
+
+# Issue #10, phase 3: FHEM's remaining setup values, read only.
+_PHASE3_SETTINGS = (
+    _setting("p03_room_temp_standby_hc1", _C),
+    _setting("p03_room_temp_standby_hc1_summer", _C),
+    _setting("p06_dhw_temp_standby", _C),
+    _setting("p33_booster_timeout_dhw", UnitOfTime.MINUTES),
+    _setting("p34_booster_dhw_temp", _C),
+    _setting("p35_pasteurisation_interval", UnitOfTime.DAYS),
+    _setting("p35_pasteurisation_temp", _C),
+    _setting("p36_dhw_max_time", UnitOfTime.HOURS),
+    _setting("p54_min_pump_cycles", "/d"),
+    _setting("p55_max_pump_cycles", "/d"),
+    _setting("p56_out_temp_max_pump_cycles", _C),
+    _setting("p57_out_temp_min_pump_cycles", _C),
+    _setting("p58_pump_start_suppress_temp", UnitOfTime.SECONDS),
+    _setting("p76_room_sensor_correction", "K"),
+    _setting("p77_out_temp_filter_time", UnitOfTime.HOURS),
+    _setting("p78_dual_mode_point", _C),
+    _setting("p79_booster_timeout_hc", UnitOfTime.MINUTES),
+    _setting("p85_defrost_start_threshold", PERCENTAGE),
+    _setting("p85_filter_speed", PERCENTAGE),
+    _setting("p85_max_defrost_duration", UnitOfTime.MINUTES),
+    _setting("p86_out_temp_correction", "K"),
+    _setting("p99_dhw_max_flow_temp", _C),
+    _setting("p99_fan_stage_party"),
+    _setting("p99_frost_protection_boost", _C),
+    _setting("p99_frost_protection_cancel", _C),
+    _setting("p99_hc1_max_flow_temp", _C),
+    _setting("p99_pump_rate_dhw", PERCENTAGE),
+    _setting("p99_pump_rate_hc", PERCENTAGE),
+    _setting("oven_fireplace_mode"),
+    _setting("hum_protection"),
+    _setting("set_humidity_min", PERCENTAGE),
+    _setting("set_humidity_max", PERCENTAGE),
+    _setting("output_increase", PERCENTAGE),
+    _setting("output_reduction", PERCENTAGE),
+)
 
 
 def _pressure(key: str, value_key: str) -> ThzSensorDescription:
@@ -217,7 +307,8 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
     _temp("dhw_temp", "sGlobal.dhw_temp"),
     _temp("evaporator_temp", "sGlobal.evaporator_temp"),
     _temp("condenser_temp", "sGlobal.condenser_temp"),
-    _temp("dew_point", "sGlobal.dew_point"),
+    _temp("dew_point", "sGlobal.dew_point"),  # not on 7.x, see SGLOBAL_7X
+    _temp("dew_point_hc1", "value.dew_point_hc1"),
     _temp("inside_temp", "sGlobal.inside_temp", enabled=False),
     _temp("collector_temp", "sGlobal.collector_temp", enabled=False),
     _temp("flow_temp_hc2", "sGlobal.flow_temp_hc2", enabled=False, feature=FEATURE_HC2),
@@ -243,6 +334,24 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
     _pressure("pressure_hc_water", "sGlobal.pressure_hc_water"),
     _power_kw("actual_power_qc", "sGlobal.actual_power_qc"),
     _power_kw("actual_power_pel", "sGlobal.actual_power_pel"),
+    # FHEM sHeatingRelPower (5.39 profile, issue #10): rises while a heating
+    # demand builds up and falls once the compressor covers it.
+    ThzSensorDescription(
+        key="heating_rel_power",
+        translation_key="heating_rel_power",
+        value_key="value.heating_rel_power",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    ThzSensorDescription(
+        key="compressor_rel_power",
+        translation_key="compressor_rel_power",
+        value_key="value.compressor_rel_power",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    _compressor_speed("compressor_speed_069c"),
+    _compressor_speed("compressor_speed_069d"),
     ThzSensorDescription(
         key="flow_rate",
         translation_key="flow_rate",
@@ -260,6 +369,9 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
     _rpm("main_ventilator_speed", "sGlobal.main_ventilator_speed", enabled=False),
     # sHC1
     _temp("hc1_heat_set_temp", "sHC1.heat_set_temp"),
+    # Actual HC temperature the controller compares with heat_set_temp, a mix
+    # of return and flow temperature weighted by p19 (issue #10).
+    _temp("hc1_heat_temp", "sHC1.heat_temp"),
     _temp("hc1_room_set_temp", "sHC1.room_set_temp"),
     _temp("hc1_inside_temp_rc", "sHC1.inside_temp_rc"),
     _enum("hc1_season_mode", "sHC1.season_mode", SEASON_OPTIONS),
@@ -286,7 +398,18 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
     _diag("heat_request", "sControl.heat_request", enabled=True),
     _diag("hc_stage", "sControl.hc_stage"),
     _diag("dhw_stage", "sControl.dhw_stage"),
-    _diag("comp_block_time", "sControl.comp_block_time", unit=UnitOfTime.MINUTES),
+    # Seconds, not minutes: FHEM logs of a LWZ 304 Trend (5.09) count down
+    # 1199 -> 899 -> 599 -> 299 at 5-minute polls; a THZ 504 (7.59) the same.
+    ThzSensorDescription(
+        key="comp_block_time",
+        translation_key="comp_block_time",
+        value_key="sControl.comp_block_time",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+    ),
     # sFan
     ThzSensorDescription(
         key="airflow_inlet",
@@ -304,6 +427,14 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfVolumeFlowRate.CUBIC_METERS_PER_HOUR,
         state_class=SensorStateClass.MEASUREMENT,
     ),
+    # Fan stage airflows p37..p42 (read-only commissioning values)
+    _airflow_setting("p37_airflow_inlet_stage1"),
+    _airflow_setting("p38_airflow_inlet_stage2"),
+    _airflow_setting("p39_airflow_inlet_stage3"),
+    _airflow_setting("p40_airflow_outlet_stage1"),
+    _airflow_setting("p41_airflow_outlet_stage2"),
+    _airflow_setting("p42_airflow_outlet_stage3"),
+    *_PHASE3_SETTINGS,
     # sHistory — operating hours
     _hours("hours_compressor_heating", "sHistory.compressor_heating"),
     _hours("hours_compressor_cooling", "sHistory.compressor_cooling", enabled=False),
@@ -332,6 +463,7 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
     ),
     # sHC2 (feature-gated; flow temp comes from sGlobal.flow_temp_hc2)
     _temp("hc2_heat_set_temp", "sHC2.heat_set_temp", feature=FEATURE_HC2),
+    _temp("hc2_heat_temp", "sHC2.heat_temp", feature=FEATURE_HC2),
     _enum("hc2_op_mode", "sHC2.hc_op_mode", HC_OP_MODE_OPTIONS, feature=FEATURE_HC2),
     # sSol (feature-gated)
     _temp("solar_collector_temp", "sSol.collector_temp", feature=FEATURE_SOLAR),
@@ -350,6 +482,7 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
     _energy("energy_electr_dhw_total", "electr_dhw_total"),
     _energy("energy_boost_dhw_total", "boost_dhw_total"),
     _energy("energy_boost_hc_total", "boost_hc_total"),
+    replace(_energy("energy_cool_hc_total", "cool_hc_total"), feature=FEATURE_COOLING),
 )
 
 
@@ -539,7 +672,10 @@ class ThzSwitchDescription(SwitchEntityDescription):
 
 
 def _setpoint(
-    key: str, *, category: EntityCategory | None = None
+    key: str,
+    *,
+    category: EntityCategory | None = None,
+    feature: str | None = None,
 ) -> ThzNumberDescription:
     param = WRITE_PARAMS[key]
     return ThzNumberDescription(
@@ -554,6 +690,7 @@ def _setpoint(
         native_step=param.step,
         mode=NumberMode.BOX,
         entity_category=category,
+        feature=feature,
     )
 
 
@@ -589,7 +726,9 @@ def _stage_select(
     )
 
 
-def _curve_param(key: str, *, unit: str | None = None) -> ThzNumberDescription:
+def _curve_param(
+    key: str, *, unit: str | None = None, feature: str | None = None
+) -> ThzNumberDescription:
     param = WRITE_PARAMS[key]
     return ThzNumberDescription(
         key=key,
@@ -602,6 +741,7 @@ def _curve_param(key: str, *, unit: str | None = None) -> ThzNumberDescription:
         native_step=param.step,
         mode=NumberMode.BOX,
         entity_category=EntityCategory.CONFIG,
+        feature=feature,
     )
 
 
@@ -639,6 +779,9 @@ NUMBERS: tuple[ThzNumberDescription, ...] = (
     _setpoint("p02_room_temp_night"),
     _setpoint("p04_dhw_temp_day"),
     _setpoint("p05_dhw_temp_night"),
+    # Room setpoints HC1 in summer mode (issue #10)
+    _setpoint("p01_room_temp_day_summer", category=EntityCategory.CONFIG),
+    _setpoint("p02_room_temp_night_summer", category=EntityCategory.CONFIG),
     _duration_number("p43_unsched_vent_stage3"),
     _duration_number("p44_unsched_vent_stage2"),
     _duration_number("p45_unsched_vent_stage1"),
@@ -659,6 +802,12 @@ NUMBERS: tuple[ThzNumberDescription, ...] = (
     _control_param("p30_integral_component", unit="K·min"),
     _control_param("p49_summer_mode_temp", **_CELSIUS),
     _control_param("p50_summer_mode_hysteresis", unit="K"),
+    _control_param("p31_max_booster_stages_hc"),
+    _control_param("p32_hyst_dhw", unit="K"),
+    # Active cooling HC1 (issue #10)
+    _setpoint("p99_cooling_hc1_set_temp", feature=FEATURE_COOLING),
+    _curve_param("p99_cooling_hc1_hyst_flow_temp", unit="K", feature=FEATURE_COOLING),
+    _curve_param("p99_cooling_hc1_hyst_room_temp", unit="K", feature=FEATURE_COOLING),
     # Solar
     ThzNumberDescription(
         key="p83_dhw_temp_solar",
@@ -712,5 +861,19 @@ SWITCHES: tuple[ThzSwitchDescription, ...] = (
         value_key="param.p80_enable_solar",
         entity_category=EntityCategory.CONFIG,
         feature=FEATURE_SOLAR,
+    ),
+    ThzSwitchDescription(
+        key="p89_dhw_eco",
+        translation_key="p89_dhw_eco",
+        param_key="p89_dhw_eco",
+        value_key="param.p89_dhw_eco",
+        entity_category=EntityCategory.CONFIG,
+    ),
+    ThzSwitchDescription(
+        key="p99_cooling_hc1_switch",
+        translation_key="p99_cooling_hc1_switch",
+        param_key="p99_cooling_hc1_switch",
+        value_key="param.p99_cooling_hc1_switch",
+        feature=FEATURE_COOLING,
     ),
 )

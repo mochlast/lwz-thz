@@ -4,8 +4,10 @@
 from pathlib import Path
 import sys
 
-sys.path.insert(
-    0, str(Path(__file__).resolve().parent.parent / "custom_components" / "lwz_thz")
+# Appended, not prepended: the integration's select.py would otherwise
+# shadow the standard library module that asyncio imports.
+sys.path.append(
+    str(Path(__file__).resolve().parent.parent / "custom_components" / "lwz_thz")
 )
 
 from thzprotocol.cli import main

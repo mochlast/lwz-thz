@@ -11,13 +11,14 @@ from thzprotocol.transport import Transport
 class FakeTransport(Transport):
     """Feeds pre-scripted incoming chunks and records every write.
 
-    Chunks are handed out lazily: a read primitive only pulls the next chunk
+    A ``None`` chunk makes the read that reaches it time out, as a device
+    that stays silent once. Chunks are handed out lazily: a read primitive only pulls the next chunk
     when the current buffer cannot satisfy it, so chunk boundaries simulate
     fragmented arrival on the wire.
     """
 
-    def __init__(self, incoming: list[bytes] | None = None) -> None:
-        self.incoming: deque[bytes] = deque(incoming or [])
+    def __init__(self, incoming: list[bytes | None] | None = None) -> None:
+        self.incoming: deque[bytes | None] = deque(incoming or [])
         self.writes: list[bytes] = []
         self._buffer = bytearray()
         self._open = False
@@ -47,7 +48,10 @@ class FakeTransport(Transport):
     def _pull(self) -> bool:
         if not self.incoming:
             return False
-        self._buffer += self.incoming.popleft()
+        chunk = self.incoming.popleft()
+        if chunk is None:  # scripted silence: this read times out
+            return False
+        self._buffer += chunk
         return True
 
     def _check_failure(self) -> None:

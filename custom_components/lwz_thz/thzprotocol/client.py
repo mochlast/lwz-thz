@@ -7,7 +7,8 @@ Design rules (lessons from the unstable first migration attempt):
 - Every transport-level error tears the connection down *completely*; the
   next request reconnects lazily, gated by an exponential backoff window.
 - Protocol-level errors (NAK, CRC, timeout) keep the connection and only
-  fail the current request, after a short settle pause.
+  fail the current request, after a short settle pause. A read that timed
+  out or failed its checksum is sent once more first; writes never are.
 """
 
 from __future__ import annotations
@@ -19,9 +20,11 @@ import time
 from typing import Any
 
 from .errors import (
+    ThzChecksumError,
     ThzConnectionError,
     ThzNotConnectedError,
     ThzProtocolError,
+    ThzTimeoutError,
     ThzWriteVerifyError,
 )
 from .programs import PROGRAM_SLOTS, decode_slot, encode_slot, normalize_slot
@@ -35,6 +38,7 @@ from .registers import (
 )
 from .timing import (
     ERROR_SETTLE,
+    GET_ATTEMPTS,
     INTER_REQUEST_GAP,
     RECONNECT_BACKOFF,
     SET_READBACK_DELAY,
@@ -118,6 +122,19 @@ class ThzClient:
         """Run one serialized telegram cycle and return the decoded payload."""
         if isinstance(command, str):
             command = bytes.fromhex(command)
+        attempts = 1 if is_set else GET_ATTEMPTS
+        for attempt in range(1, attempts + 1):
+            try:
+                return await self._request_once(command, is_set=is_set)
+            except (ThzTimeoutError, ThzChecksumError) as err:
+                if attempt == attempts:
+                    raise
+                _LOGGER.debug(
+                    "%s failed (%s), sending it again", command.hex().upper(), err
+                )
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    async def _request_once(self, command: bytes, *, is_set: bool) -> bytes:
         async with self._lock:
             await self._ensure_connected_locked()
             gap = INTER_REQUEST_GAP - (time.monotonic() - self._last_request_end)

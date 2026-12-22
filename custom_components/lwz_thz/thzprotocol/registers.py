@@ -32,6 +32,7 @@ class FieldDef:
     type: FieldType
     divisor: float = 1
     bit: int = 0  # for FieldType.BIT / NBIT
+    no_sensor: float | None = None  # this value means "sensor not connected"
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,9 +70,8 @@ def parse_block(block: BlockDef, payload: bytes) -> dict[str, Any]:
         if field.offset + field.length > len(payload_hex):
             continue
         raw = payload_hex[field.offset : field.offset + field.length]
-        values[field.key] = convert(
-            field.type, raw, divisor=field.divisor, bit=field.bit
-        )
+        value = convert(field.type, raw, divisor=field.divisor, bit=field.bit)
+        values[field.key] = None if value == field.no_sensor else value
     return values
 
 
@@ -91,7 +91,9 @@ def _nbit(key: str, offset: int, bit: int) -> FieldDef:
 
 
 def _temp(key: str, offset: int) -> FieldDef:
-    return FieldDef(key, offset, 4, FieldType.HEX2INT, divisor=10)
+    # -60.0 °C is what the unit sends for a sensor that is not connected
+    # (collector, HC2, inside temperature); its display shows "----".
+    return FieldDef(key, offset, 4, FieldType.HEX2INT, divisor=10, no_sensor=-60.0)
 
 
 def _u8(key: str, offset: int) -> FieldDef:
@@ -160,13 +162,16 @@ SGLOBAL = BlockDef(
 )
 
 # Firmware 7.x (Tecalor THZ 5.5 eco, issue #3) reports Pel in W like Qc
-# (during a DHW run: Qc 3611.3, Pel 1480.8). FHEM has no 7.x profile; this
-# is the only layout difference known so far. Normalize Pel to kW as well.
+# (during a DHW run: Qc 3611.3, Pel 1480.8). FHEM has no 7.x profile.
+# Normalize Pel to kW as well. The dew point field stays 0000 on a THZ 504
+# (7.59) while its display shows 8.6 °C (issue #10); the value comes from
+# register 0B0264 there, so the field is left out.
 SGLOBAL_7X = replace(
     SGLOBAL,
     fields=tuple(
         replace(field, divisor=1000) if field.key == "actual_power_pel" else field
         for field in SGLOBAL.fields
+        if field.key != "dew_point"
     ),
 )
 
@@ -234,15 +239,13 @@ SCONTROL = BlockDef(
         _u8("dhw_stage", 10),  # 0=off 1=solar 2=heatPump 3=boostMax
         _i16("comp_block_time", 14),
         _u8("pasteurisation_mode", 18),
-        FieldDef("defrost_evaporator", 20, 2, FieldType.RAW),  # 10=off 30=defrost
-        _bit("compressor", 22, 0),
-        _bit("booster_stage_1", 22, 1),
-        _bit("solar_pump", 22, 2),
-        _bit("booster_stage_2", 22, 3),
-        _bit("heating_circuit_pump", 23, 0),
-        _bit("dhw_pump", 23, 1),
-        _bit("diverter_valve", 23, 2),
-        _bit("heat_pipe_valve", 23, 3),
+        # FHEM: 10=off 30=defrost. Seen 60 while heating and 10 during DHW
+        # (THZ 504, 7.59), 60 and 00 on a LWZ 304 Trend (5.09).
+        FieldDef("defrost_evaporator", 20, 2, FieldType.RAW),
+        # FHEM reads actuator bits (compressor, boosters, solar pump, pumps,
+        # valves) from nibbles 22-23. On 5.09 and 7.59 those two nibbles
+        # repeat nibbles 20-21 (60 60, 10 10, 00 00), so the bits mean
+        # nothing and are left out; sGlobal has the real actuator bits.
         _bit("mixer_closed", 25, 0),
         _bit("mixer_open", 25, 1),
         _i16("boost_block_time_after_pump_start", 30),
@@ -409,5 +412,10 @@ ENERGY: dict[str, EnergyDef] = {
         EnergyDef("electr_dhw_total", "0A091C", "0A091D", "kWh"),
         EnergyDef("boost_dhw_total", "0A0924", "0A0925", "kWh"),
         EnergyDef("boost_hc_total", "0A0928", "0A0929", "kWh"),
+        # FHEM %getsonly539 sCoolHCTotal: only units with active cooling.
+        EnergyDef("cool_hc_total", "0A0648", "0A0649", "kWh"),
     )
 }
+
+# Meters that belong to the active cooling option.
+COOLING_ENERGY: frozenset[str] = frozenset({"cool_hc_total"})
