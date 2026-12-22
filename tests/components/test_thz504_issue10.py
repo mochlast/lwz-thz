@@ -265,3 +265,24 @@ class TestUnsupportedRegisters:
         # Control parameters stay disabled until someone opts in.
         p32 = _entity_id(hass, "number", entry, "p32_hyst_dhw")
         assert registry.async_get(p32).disabled_by is not None
+
+
+class TestDewPoint:
+    """7.59 leaves the sGlobal dew point at 0; 0B0264 carries it (issue #10)."""
+
+    async def test_7x_uses_hc1_register(self, hass: HomeAssistant, mock_client) -> None:
+        _serve(mock_client, {**THZ504_VALUES, "dew_point_hc1": 8.6})
+        entry = _entry("THZ 504")
+        await _setup(hass, entry, mock_client)
+        assert _entity_id(hass, "sensor", entry, "dew_point") is None
+        hc1 = _entity_id(hass, "sensor", entry, "dew_point_hc1")
+        assert hass.states.get(hc1).state == "8.6"
+
+    async def test_5x_keeps_sglobal_dew_point(
+        self, hass: HomeAssistant, mock_client
+    ) -> None:
+        _serve(mock_client, {}, unknown={"dew_point_hc1": ThzUnknownRegisterError()})
+        entry = _entry("LWZ 304 Trend")
+        await _setup(hass, entry, mock_client, firmware="5.09")
+        assert _entity_id(hass, "sensor", entry, "dew_point")
+        assert _entity_id(hass, "sensor", entry, "dew_point_hc1") is None

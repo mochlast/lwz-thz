@@ -282,10 +282,10 @@
         "name": "Relative compressor power"
       },
       "compressor_speed_069c": {
-        "name": "Compressor speed"
+        "name": "Compressor target speed, unlimited"
       },
       "compressor_speed_069d": {
-        "name": "Compressor speed demand"
+        "name": "Compressor target speed, limited"
       },
       "p37_airflow_inlet_stage1": {
         "name": "Supply airflow fan stage 1 (p37)"
@@ -375,10 +375,10 @@
         "name": "Fan stage party"
       },
       "p99_frost_protection_boost": {
-        "name": "Frost protection boost"
+        "name": "Booster freeze protection"
       },
       "p99_frost_protection_cancel": {
-        "name": "Frost protection end"
+        "name": "Defrost abort"
       },
       "p99_hc1_max_flow_temp": {
         "name": "HC1 maximum flow temperature"
@@ -406,6 +406,9 @@
       },
       "output_reduction": {
         "name": "Output reduction"
+      },
+      "dew_point_hc1": {
+        "name": "Dew point HC1"
       }
     },
     "binary_sensor": {

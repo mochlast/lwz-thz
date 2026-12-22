@@ -29,7 +29,8 @@ reconnect handling and per-group poll intervals.
 - **Passive cooling** (p75) as a select: off, exhaust air, supply air,
   bypass module, summer cassette
 - **Summer mode room setpoints** HC1 (day and night), **relative heating
-  and compressor power** and **compressor speed** (Hz)
+  and compressor power** and the **compressor target speed**, unlimited
+  and limited (Hz)
 - **Fan stage airflows** p37–p42 as read-only diagnostic sensors, DHW eco
   mode (p89), and as control parameters p31 (max. booster stages heating)
   and p32 (DHW hysteresis)
@@ -90,7 +91,7 @@ per version.
 |---|---|---|---|
 | Stiebel Eltron LWZ 304 Trend | 5.09 | Tested (maintainer's unit) | Reference for all features |
 | Tecalor THZ 5.5 eco | 7.02 | Tested by a user ([#3](https://github.com/mochlast/lwz-thz/issues/3)) | Compressor state from the display bit; Pel sent in W, converted to kW. *Evaporator ice monitor* and *EVU release* are not reliable yet |
-| Tecalor THZ 504 | 7.59 | Tested by a user ([#10](https://github.com/mochlast/lwz-thz/issues/10)) | Compressor state from the display bit and Pel in W, as on 7.02. Summer mode setpoints, relative heating power and the cooling parameters confirmed against FHEM |
+| Tecalor THZ 504 | 7.59 | Tested by a user ([#10](https://github.com/mochlast/lwz-thz/issues/10)) | Compressor state from the display bit and Pel in W, as on 7.02. Summer mode setpoints, relative heating power and the cooling parameters confirmed against FHEM. The status block leaves the dew point at 0; *Dew point HC1* reads it from register `0B0264` instead (FHEM 5.39 table, not yet confirmed on 7.59) |
 | Tecalor THZ 403 SOL | 4.39 | Tested by a user ([#5](https://github.com/mochlast/lwz-thz/issues/5)) | Solar values confirmed. Passive cooling (p75) offers only off / exhaust air / supply air; the option names are not confirmed on 4.x yet |
 | Other LWZ/THZ 30x/40x | 4.x, 5.x | Expected to work, not tested | |
 | LWZ/THZ with firmware 2.x | 2.06, 2.14 | Not supported | Different register layout |
@@ -99,6 +100,9 @@ The *electrical power* (Pel) is what the controller reports for the
 compressor. Fans, pumps, controller and the electric booster are not in
 it, so an energy meter in the supply line reads more (on the THZ 504 in
 #10 about 0.3–0.5 kW Pel while heating).
+
+A temperature sensor that is not connected (the unit sends −60 °C, its
+display shows `----`) shows as *unknown*.
 
 Not every unit knows every register. When a parameter or status value is
 answered with "unknown command" or "unknown register", the integration stops

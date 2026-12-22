@@ -81,3 +81,26 @@ class TestRealSControl:
         idle = parse_block(BLOCKS["sControl"], self.LWZ304_IDLE)
         assert idle["heat_request"] == 5
         assert idle["comp_block_time"] == 0
+
+
+class TestRealSGlobal7x:
+    """FB from the THZ 504 in issue #10 (7.59, HA debug log 2026-12-19)."""
+
+    PAYLOAD = bytes.fromhex(
+        "7ffbfda80040010a00f6020f0155fda8fda8000f010e6008170000000002bc00"
+        "00000000160025017c0000032606bc4551babc43d94ec006c100a800b0000000"
+        "f3010e005b00410104000000000de9"
+    )
+
+    def test_checksum_matches_device(self) -> None:
+        payload = self.PAYLOAD
+        assert payload[0] == framing.checksum(framing.HEADER_GET, payload[1:])
+
+    def test_dew_point_left_out_humidity_kept(self) -> None:
+        from thzprotocol.registers import blocks_for
+
+        values = parse_block(blocks_for("7.59")["sGlobal"], self.PAYLOAD)
+        assert "dew_point" not in values
+        assert values["rel_humidity"] == 38.0
+        assert values["collector_temp"] is None  # FDA8, no sensor
+        assert values["outside_temp"] == 6.4

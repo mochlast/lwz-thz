@@ -252,6 +252,9 @@ STATUS_VALUES: dict[str, WriteParamDef] = {
         WriteParamDef(
             "compressor_speed_069d", "0A069D", WriteType.CLEAN1, writable=False
         ),
+        # FHEM sDewPointHC1 (getsonly539): the dew point the display shows
+        # as "Taupunkttemp. HK1"; on 7.x sGlobal no longer carries it.
+        WriteParamDef("dew_point_hc1", "0B0264", WriteType.TEMP5, writable=False),
         # Issue #10, phase 3 (FHEM sOutputIncrease / sOutputReduction, %).
         WriteParamDef("output_increase", "0A06A5", WriteType.CLEAN1, writable=False),
         WriteParamDef("output_reduction", "0A06A4", WriteType.CLEAN1, writable=False),

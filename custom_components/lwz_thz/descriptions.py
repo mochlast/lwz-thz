@@ -307,7 +307,8 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
     _temp("dhw_temp", "sGlobal.dhw_temp"),
     _temp("evaporator_temp", "sGlobal.evaporator_temp"),
     _temp("condenser_temp", "sGlobal.condenser_temp"),
-    _temp("dew_point", "sGlobal.dew_point"),
+    _temp("dew_point", "sGlobal.dew_point"),  # not on 7.x, see SGLOBAL_7X
+    _temp("dew_point_hc1", "value.dew_point_hc1"),
     _temp("inside_temp", "sGlobal.inside_temp", enabled=False),
     _temp("collector_temp", "sGlobal.collector_temp", enabled=False),
     _temp("flow_temp_hc2", "sGlobal.flow_temp_hc2", enabled=False, feature=FEATURE_HC2),

@@ -282,10 +282,10 @@
         "name": "Relative Verdichterleistung"
       },
       "compressor_speed_069c": {
-        "name": "Verdichterdrehzahl"
+        "name": "Verdichter-Solldrehzahl unbegrenzt"
       },
       "compressor_speed_069d": {
-        "name": "Verdichterdrehzahl Anforderung"
+        "name": "Verdichter-Solldrehzahl begrenzt"
       },
       "p37_airflow_inlet_stage1": {
         "name": "Zuluftmenge Lüfterstufe 1 (p37)"
@@ -375,10 +375,10 @@
         "name": "Lüfterstufe Party"
       },
       "p99_frost_protection_boost": {
-        "name": "Frostschutz Anhebung"
+        "name": "Einfrierschutz Heizstab"
       },
       "p99_frost_protection_cancel": {
-        "name": "Frostschutz Ende"
+        "name": "Abtauabbruch"
       },
       "p99_hc1_max_flow_temp": {
         "name": "HK1 max. Vorlauftemperatur"
@@ -406,6 +406,9 @@
       },
       "output_reduction": {
         "name": "Leistungsreduzierung"
+      },
+      "dew_point_hc1": {
+        "name": "Taupunkt HK1"
       }
     },
     "binary_sensor": {

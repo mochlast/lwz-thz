@@ -32,6 +32,7 @@ class FieldDef:
     type: FieldType
     divisor: float = 1
     bit: int = 0  # for FieldType.BIT / NBIT
+    no_sensor: float | None = None  # this value means "sensor not connected"
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,9 +70,8 @@ def parse_block(block: BlockDef, payload: bytes) -> dict[str, Any]:
         if field.offset + field.length > len(payload_hex):
             continue
         raw = payload_hex[field.offset : field.offset + field.length]
-        values[field.key] = convert(
-            field.type, raw, divisor=field.divisor, bit=field.bit
-        )
+        value = convert(field.type, raw, divisor=field.divisor, bit=field.bit)
+        values[field.key] = None if value == field.no_sensor else value
     return values
 
 
@@ -91,7 +91,9 @@ def _nbit(key: str, offset: int, bit: int) -> FieldDef:
 
 
 def _temp(key: str, offset: int) -> FieldDef:
-    return FieldDef(key, offset, 4, FieldType.HEX2INT, divisor=10)
+    # -60.0 °C is what the unit sends for a sensor that is not connected
+    # (collector, HC2, inside temperature); its display shows "----".
+    return FieldDef(key, offset, 4, FieldType.HEX2INT, divisor=10, no_sensor=-60.0)
 
 
 def _u8(key: str, offset: int) -> FieldDef:
@@ -160,13 +162,16 @@ SGLOBAL = BlockDef(
 )
 
 # Firmware 7.x (Tecalor THZ 5.5 eco, issue #3) reports Pel in W like Qc
-# (during a DHW run: Qc 3611.3, Pel 1480.8). FHEM has no 7.x profile; this
-# is the only layout difference known so far. Normalize Pel to kW as well.
+# (during a DHW run: Qc 3611.3, Pel 1480.8). FHEM has no 7.x profile.
+# Normalize Pel to kW as well. The dew point field stays 0000 on a THZ 504
+# (7.59) while its display shows 8.6 °C (issue #10); the value comes from
+# register 0B0264 there, so the field is left out.
 SGLOBAL_7X = replace(
     SGLOBAL,
     fields=tuple(
         replace(field, divisor=1000) if field.key == "actual_power_pel" else field
         for field in SGLOBAL.fields
+        if field.key != "dew_point"
     ),
 )
 
