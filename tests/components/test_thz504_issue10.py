@@ -286,3 +286,91 @@ class TestDewPoint:
         await _setup(hass, entry, mock_client, firmware="5.09")
         assert _entity_id(hass, "sensor", entry, "dew_point")
         assert _entity_id(hass, "sensor", entry, "dew_point_hc1") is None
+
+
+def _serve_energy(mock_client, values: dict, unknown: dict | None = None) -> None:
+    """read_energy answers from ``values``; keys in ``unknown`` raise."""
+    unknown = unknown or {}
+
+    def read_energy(key):
+        if key in unknown:
+            raise unknown[key]
+        return values.get(key, 0)
+
+    mock_client.read_energy.side_effect = read_energy
+
+
+def _energy_keys(mock_client) -> list[str]:
+    return [call.args[0] for call in mock_client.read_energy.await_args_list]
+
+
+class TestCoolingEnergy:
+    """sCoolHCTotal (0A0648/0A0649), FHEM 5.39 table (issue #10)."""
+
+    async def test_thz504_reads_cooling_meter(
+        self, hass: HomeAssistant, mock_client
+    ) -> None:
+        _serve_energy(mock_client, {"cool_hc_total": 1579})
+        entry = _entry("THZ 504")
+        await _setup(hass, entry, mock_client)
+        state = hass.states.get(
+            _entity_id(hass, "sensor", entry, "energy_cool_hc_total")
+        )
+        assert state.state == "1579"
+        assert state.attributes["unit_of_measurement"] == "kWh"
+
+    async def test_not_polled_without_cooling(
+        self, hass: HomeAssistant, mock_client
+    ) -> None:
+        entry = _entry("LWZ 304 Trend")
+        await _setup(hass, entry, mock_client, firmware="5.09")
+        assert "cool_hc_total" not in _energy_keys(mock_client)
+        assert _entity_id(hass, "sensor", entry, "energy_cool_hc_total") is None
+
+    async def test_unknown_meter_is_retired_not_fatal(
+        self, hass: HomeAssistant, mock_client
+    ) -> None:
+        _serve_energy(
+            mock_client,
+            {"heat_hc_total": 3456},
+            {"cool_hc_total": ThzUnknownRegisterError("01 04")},
+        )
+        entry = _entry("THZ 504")
+        await _setup(hass, entry, mock_client)
+        coordinator = entry.runtime_data
+        groups = {group.key: group for group in coordinator._groups}
+        assert groups["energy"].consecutive_errors == 0
+        assert coordinator.data["energy.heat_hc_total"] == 3456
+        assert "energy.cool_hc_total" in coordinator.unsupported
+        assert _entity_id(hass, "sensor", entry, "energy_cool_hc_total") is None
+
+        mock_client.read_energy.reset_mock()
+        for group in coordinator._groups:
+            group.next_due = 0.0
+        await coordinator._async_update_data()
+        polled = _energy_keys(mock_client)
+        assert "cool_hc_total" not in polled
+        assert "heat_hc_total" in polled
+
+    async def test_other_meters_still_fail_the_group(
+        self, hass: HomeAssistant, mock_client
+    ) -> None:
+        # Only the optional meter is probed; the others keep failing loudly.
+        _serve_energy(
+            mock_client, {}, {"heat_hc_total": ThzUnknownRegisterError("01 04")}
+        )
+        entry = _entry("THZ 504")
+        await _setup(hass, entry, mock_client)
+        groups = {group.key: group for group in entry.runtime_data._groups}
+        assert groups["energy"].consecutive_errors == 1
+
+
+class TestHeatTemp:
+    async def test_hc1_actual_temperature(
+        self, hass: HomeAssistant, mock_client
+    ) -> None:
+        mock_client.block_data["sHC1"]["heat_temp"] = 25.4
+        entry = _entry("THZ 504")
+        await _setup(hass, entry, mock_client)
+        state = hass.states.get(_entity_id(hass, "sensor", entry, "hc1_heat_temp"))
+        assert state.state == "25.4"

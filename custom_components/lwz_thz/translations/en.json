@@ -124,6 +124,9 @@
       "hc1_heat_set_temp": {
         "name": "Flow target temperature"
       },
+      "hc1_heat_temp": {
+        "name": "Heating circuit actual temperature"
+      },
       "hc1_room_set_temp": {
         "name": "Room target temperature"
       },
@@ -221,6 +224,9 @@
       "hc2_heat_set_temp": {
         "name": "Flow target temperature HC2"
       },
+      "hc2_heat_temp": {
+        "name": "Heating circuit actual temperature HC2"
+      },
       "hc2_op_mode": {
         "name": "Heating circuit 2 mode",
         "state": {
@@ -274,6 +280,9 @@
       },
       "energy_boost_hc_total": {
         "name": "Booster heating total"
+      },
+      "energy_cool_hc_total": {
+        "name": "Cooling energy total"
       },
       "heating_rel_power": {
         "name": "Relative heating power"

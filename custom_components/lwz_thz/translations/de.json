@@ -124,6 +124,9 @@
       "hc1_heat_set_temp": {
         "name": "Vorlauf-Solltemperatur"
       },
+      "hc1_heat_temp": {
+        "name": "Heizkreis-Isttemperatur"
+      },
       "hc1_room_set_temp": {
         "name": "Raum-Solltemperatur"
       },
@@ -221,6 +224,9 @@
       "hc2_heat_set_temp": {
         "name": "Vorlauf-Solltemperatur HK2"
       },
+      "hc2_heat_temp": {
+        "name": "Heizkreis-Isttemperatur HK2"
+      },
       "hc2_op_mode": {
         "name": "Heizkreis-2-Modus",
         "state": {
@@ -274,6 +280,9 @@
       },
       "energy_boost_hc_total": {
         "name": "Heizstab Heizen gesamt"
+      },
+      "energy_cool_hc_total": {
+        "name": "Kühlenergie gesamt"
       },
       "heating_rel_power": {
         "name": "Relative Heizleistung"

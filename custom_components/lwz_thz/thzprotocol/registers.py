@@ -412,5 +412,10 @@ ENERGY: dict[str, EnergyDef] = {
         EnergyDef("electr_dhw_total", "0A091C", "0A091D", "kWh"),
         EnergyDef("boost_dhw_total", "0A0924", "0A0925", "kWh"),
         EnergyDef("boost_hc_total", "0A0928", "0A0929", "kWh"),
+        # FHEM %getsonly539 sCoolHCTotal: only units with active cooling.
+        EnergyDef("cool_hc_total", "0A0648", "0A0649", "kWh"),
     )
 }
+
+# Meters that belong to the active cooling option.
+COOLING_ENERGY: frozenset[str] = frozenset({"cool_hc_total"})

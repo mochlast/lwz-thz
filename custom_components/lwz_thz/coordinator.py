@@ -75,7 +75,7 @@ from .thzprotocol.clock import (
 )
 from .thzprotocol.errors import ThzUnknownCommandError, ThzUnknownRegisterError
 from .thzprotocol.programs import PROGRAM_SLOTS, normalize_slot
-from .thzprotocol.registers import ENERGY
+from .thzprotocol.registers import COOLING_ENERGY, ENERGY
 from .thzprotocol.timing import GROUP_ERROR_BACKOFF, MIN_POLL_INTERVAL
 from .thzprotocol.writeparams import (
     COOLING_PARAMS,
@@ -112,12 +112,26 @@ class BlockRead:
 
 @dataclass
 class EnergyRead:
-    """Read one energy meter (two telegrams)."""
+    """Read one energy meter (two telegrams).
+
+    ``probe``: the meter is optional (FHEM 5.39 table) and is retired like a
+    single register when the unit does not know it.
+    """
 
     meter_key: str
+    probe: bool = False
+
+    @property
+    def data_key(self) -> str:
+        return f"energy.{self.meter_key}"
 
     async def execute(self, client: ThzClient) -> dict[str, Any]:
-        return {f"energy.{self.meter_key}": await client.read_energy(self.meter_key)}
+        return {self.data_key: await client.read_energy(self.meter_key)}
+
+
+def _is_probed_read(read: object) -> bool:
+    """Single registers and optional meters: retired if the unit lacks them."""
+    return isinstance(read, ParamRead) or (isinstance(read, EnergyRead) and read.probe)
 
 
 # Answers meaning "this unit has no such register".
@@ -237,7 +251,11 @@ def build_groups(options: dict[str, Any]) -> list[PollGroup]:
         PollGroup(
             key="energy",
             interval=interval(OPT_INTERVAL_ENERGY, DEFAULT_INTERVAL_ENERGY),
-            reads=tuple(EnergyRead(key) for key in ENERGY),
+            reads=tuple(
+                EnergyRead(key, probe=key in COOLING_ENERGY)
+                for key in ENERGY
+                if with_cooling or key not in COOLING_ENERGY
+            ),
         ),
         PollGroup(
             key="clock",
@@ -299,12 +317,13 @@ class ThzCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         _LOGGER.info("Connected to heat pump, firmware %s", self.firmware)
         await self._async_load_probes()
 
-    def _param_reads(self) -> list[ParamRead]:
+    def _param_reads(self) -> list[ParamRead | EnergyRead]:
+        """Reads whose register may be unknown to the unit (probed once)."""
         return [
             read
             for group in self._groups
             for read in group.reads
-            if isinstance(read, ParamRead)
+            if _is_probed_read(read)
         ]
 
     async def _async_load_probes(self) -> None:
@@ -398,7 +417,7 @@ class ThzCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _execute_read(self, read: Any, data: dict[str, Any]) -> None:
         """Run one read into ``data``; retire single registers the unit lacks."""
-        if not isinstance(read, ParamRead):
+        if not _is_probed_read(read):
             data.update(await read.execute(self.client))
             return
         if read.data_key in self.unsupported:

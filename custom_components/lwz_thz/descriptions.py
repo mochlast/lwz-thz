@@ -369,6 +369,9 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
     _rpm("main_ventilator_speed", "sGlobal.main_ventilator_speed", enabled=False),
     # sHC1
     _temp("hc1_heat_set_temp", "sHC1.heat_set_temp"),
+    # Actual HC temperature the controller compares with heat_set_temp, a mix
+    # of return and flow temperature weighted by p19 (issue #10).
+    _temp("hc1_heat_temp", "sHC1.heat_temp"),
     _temp("hc1_room_set_temp", "sHC1.room_set_temp"),
     _temp("hc1_inside_temp_rc", "sHC1.inside_temp_rc"),
     _enum("hc1_season_mode", "sHC1.season_mode", SEASON_OPTIONS),
@@ -460,6 +463,7 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
     ),
     # sHC2 (feature-gated; flow temp comes from sGlobal.flow_temp_hc2)
     _temp("hc2_heat_set_temp", "sHC2.heat_set_temp", feature=FEATURE_HC2),
+    _temp("hc2_heat_temp", "sHC2.heat_temp", feature=FEATURE_HC2),
     _enum("hc2_op_mode", "sHC2.hc_op_mode", HC_OP_MODE_OPTIONS, feature=FEATURE_HC2),
     # sSol (feature-gated)
     _temp("solar_collector_temp", "sSol.collector_temp", feature=FEATURE_SOLAR),
@@ -478,6 +482,7 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
     _energy("energy_electr_dhw_total", "electr_dhw_total"),
     _energy("energy_boost_dhw_total", "boost_dhw_total"),
     _energy("energy_boost_hc_total", "boost_hc_total"),
+    replace(_energy("energy_cool_hc_total", "cool_hc_total"), feature=FEATURE_COOLING),
 )
 
 

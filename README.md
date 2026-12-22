@@ -43,7 +43,8 @@ reconnect handling and per-group poll intervals.
   stove/fireplace mode, humidity limits, output increase/reduction
 - **Active cooling HC1** (option *Active cooling*, on by default for
   LWZ/THZ 504): cooling on/off, cooling setpoint and the flow and room
-  temperature hystereses
+  temperature hystereses, and the cooling energy meter (`0A0648`/`0A0649`,
+  dropped if the firmware does not know it)
 - **Solar** (option *Solar system installed*): collector, solar DHW and solar
   flow temperature, solar pump, *Solar enabled* (p80) and the solar DHW
   setpoint (p83)
@@ -53,7 +54,9 @@ reconnect handling and per-group poll intervals.
   off, hour e.g. when summer time was not switched, date across midnight) —
   there is no automatic sync, call the button from an automation if wanted
 - **climate** entity (heating circuit thermostat) and **water_heater** entity
-- **12 energy/heat meters**, energy-dashboard ready
+- **12 energy/heat meters** (13 with active cooling), energy-dashboard ready
+- **Heating circuit actual temperature** (HC1, HC2 with the option): the
+  value the controller compares with the flow target temperature
 - **Configurable poll intervals** per register group (status / parameters /
   history / energy / clock) — the serial interface is served strictly one telegram
   at a time, mirroring the field-proven FHEM timing
