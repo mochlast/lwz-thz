@@ -45,7 +45,7 @@ class TestSGlobal:
                 47: "8",  # compressor=1, window_open=0
                 49: "0",  # nbit -> pressure sensors "ok"
                 50: "0207",  # output_ventilator_power 51.9
-                62: "08C0",  # output_ventilator_speed 2240
+                62: "0022",  # output_ventilator_speed 34 (1/s)
                 78: "0203",  # rel_humidity 51.5
                 90: "0641",  # pressure_high 16.01
                 102: "41C80000",  # actual_power_pel 25.0
@@ -68,7 +68,7 @@ class TestSGlobal:
         assert values["high_pressure_sensor"] is True  # nbit: 0 -> True
         assert values["low_pressure_sensor"] is True
         assert values["output_ventilator_power"] == 51.9
-        assert values["output_ventilator_speed"] == 2240
+        assert values["output_ventilator_speed"] == 34
         assert values["rel_humidity"] == 51.5
         assert values["pressure_high"] == 16.01
         assert values["actual_power_pel"] == 25.0
