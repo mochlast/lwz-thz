@@ -47,6 +47,20 @@ def test_binary_sensor_value_keys_exist() -> None:
     assert not missing, f"binary sensor descriptions with unknown value_key: {missing}"
 
 
+def test_fan_speeds_are_in_hertz() -> None:
+    # The unit reports revolutions per second (FHEM: "actual fan speed in 1/s").
+    units = {
+        d.key: d.native_unit_of_measurement
+        for d in SENSORS
+        if d.key.endswith("_ventilator_speed")
+    }
+    assert units == {
+        "output_ventilator_speed": "Hz",
+        "input_ventilator_speed": "Hz",
+        "main_ventilator_speed": "Hz",
+    }
+
+
 def test_description_keys_unique() -> None:
     keys = [d.key for d in SENSORS] + [d.key for d in BINARY_SENSORS]
     keys += [d.key for d in NUMBERS] + [d.key for d in SELECTS]

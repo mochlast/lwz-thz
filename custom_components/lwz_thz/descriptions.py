@@ -28,7 +28,6 @@ from homeassistant.components.sensor import (
 from homeassistant.components.switch import SwitchEntityDescription
 from homeassistant.const import (
     PERCENTAGE,
-    REVOLUTIONS_PER_MINUTE,
     EntityCategory,
     UnitOfEnergy,
     UnitOfFrequency,
@@ -231,12 +230,16 @@ def _percent(key: str, value_key: str, *, enabled: bool = True) -> ThzSensorDesc
     )
 
 
-def _rpm(key: str, value_key: str, *, enabled: bool = True) -> ThzSensorDescription:
+def _fan_speed(
+    key: str, value_key: str, *, enabled: bool = True
+) -> ThzSensorDescription:
+    # The unit reports revolutions per second, not per minute.
     return ThzSensorDescription(
         key=key,
         translation_key=key,
         value_key=value_key,
-        native_unit_of_measurement=REVOLUTIONS_PER_MINUTE,
+        device_class=SensorDeviceClass.FREQUENCY,
+        native_unit_of_measurement=UnitOfFrequency.HERTZ,
         state_class=SensorStateClass.MEASUREMENT,
         entity_registry_enabled_default=enabled,
     )
@@ -364,9 +367,9 @@ SENSORS: tuple[ThzSensorDescription, ...] = (
     _percent("output_ventilator_power", "sGlobal.output_ventilator_power"),
     _percent("input_ventilator_power", "sGlobal.input_ventilator_power"),
     _percent("main_ventilator_power", "sGlobal.main_ventilator_power", enabled=False),
-    _rpm("output_ventilator_speed", "sGlobal.output_ventilator_speed"),
-    _rpm("input_ventilator_speed", "sGlobal.input_ventilator_speed"),
-    _rpm("main_ventilator_speed", "sGlobal.main_ventilator_speed", enabled=False),
+    _fan_speed("output_ventilator_speed", "sGlobal.output_ventilator_speed"),
+    _fan_speed("input_ventilator_speed", "sGlobal.input_ventilator_speed"),
+    _fan_speed("main_ventilator_speed", "sGlobal.main_ventilator_speed", enabled=False),
     # sHC1
     _temp("hc1_heat_set_temp", "sHC1.heat_set_temp"),
     # Actual HC temperature the controller compares with heat_set_temp, a mix
